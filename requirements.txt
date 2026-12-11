@@ -1,0 +1,2 @@
+# Test environment for the platform CI workflow: the package with its dev extras.
+-e .[dev]
