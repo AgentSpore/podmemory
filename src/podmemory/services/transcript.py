@@ -1,1 +1,216 @@
-IiIiRXh0cmFjdCB0cmFuc2NyaXB0cyBmcm9tIHZpZGVvIFVSTHMuCgpTdXBwb3J0ZWQgcGxhdGZvcm1zOgotIFlvdVR1YmUgKHZpYSB5b3V0dWJlLXRyYW5zY3JpcHQtYXBpIOKAlCBpbnN0YW50LCBubyBBUEkga2V5IG5lZWRlZCkKLSBWSyBWaWRlbywgUnV0dWJlLCBhbmQgb3RoZXJzICh2aWEgeXQtZGxwICsgR3JvcSBXaGlzcGVyKQotIE1hbnVhbCBwYXN0ZSBmYWxsYmFjawoiIiIKCmZyb20gX19mdXR1cmVfXyBpbXBvcnQgYW5ub3RhdGlvbnMKCmltcG9ydCByZQpmcm9tIGRhdGFjbGFzc2VzIGltcG9ydCBkYXRhY2xhc3MKZnJvbSB1cmxsaWIucGFyc2UgaW1wb3J0IHBhcnNlX3FzLCB1cmxwYXJzZQoKZnJvbSBsb2d1cnUgaW1wb3J0IGxvZ2dlcgoKIyBOb2lzZSBwYXR0ZXJucyBpbiBZb3VUdWJlIGF1dG8tZ2VuZXJhdGVkIHN1YnRpdGxlcwpfTk9JU0VfUEFUVEVSTlMgPSByZS5jb21waWxlKAogICAgciJcWyg/Ok11c2ljfEFwcGxhdXNlfExhdWdodGVyfENoZWVyaW5nfFNpbGVuY2V8SW5hdWRpYmxlfEZvcmVpZ24pXF0iLAogICAgcmUuSUdOT1JFQ0FTRSwKKQpfTVVMVElfU1BBQ0VTID0gcmUuY29tcGlsZShyIlsgXHRdKyIpCl9NVUxUSV9ORVdMSU5FUyA9IHJlLmNvbXBpbGUociJcbnszLH0iKQoKCkBkYXRhY2xhc3MKY2xhc3MgVHJhbnNjcmlwdDoKICAgIHRleHQ6IHN0cgogICAgc2VnbWVudHM6IGxpc3RbZGljdF0gICMgW3sic3RhcnQiOiBmbG9hdCwgInRleHQiOiBzdHJ9LCAuLi5dCiAgICBzb3VyY2U6IHN0ciAgIyAieW91dHViZV9hdXRvIiwgInlvdXR1YmVfbWFudWFsIiwgInVzZXJfcGFzdGUiCiAgICBsYW5ndWFnZTogc3RyCgoKX1lPVVRVQkVfSE9TVFMgPSBmcm96ZW5zZXQoCiAgICB7CiAgICAgICAgInlvdXR1YmUuY29tIiwKICAgICAgICAid3d3LnlvdXR1YmUuY29tIiwKICAgICAgICAibS55b3V0dWJlLmNvbSIsCiAgICAgICAgIm11c2ljLnlvdXR1YmUuY29tIiwKICAgICAgICAid3d3LnlvdXR1YmUtbm9jb29raWUuY29tIiwKICAgICAgICAieW91dHUuYmUiLAogICAgfQopCl9ZT1VUVUJFX1ZJREVPX0lEID0gcmUuY29tcGlsZShyIltBLVphLXowLTlfLV17MTF9XFoiKQoKCmRlZiBfdmFsaWRfeW91dHViZV92aWRlb19pZCh2YWx1ZTogc3RyIHwgTm9uZSkgLT4gc3RyIHwgTm9uZToKICAgIGlmIHZhbHVlIGFuZCBfWU9VVFVCRV9WSURFT19JRC5mdWxsbWF0Y2godmFsdWUpOgogICAgICAgIHJldHVybiB2YWx1ZQogICAgcmV0dXJuIE5vbmUKCgpkZWYgZXh0cmFjdF95b3V0dWJlX2lkKHVybDogc3RyKSAtPiBzdHIgfCBOb25lOgogICAgIiIiUmV0dXJuIHRoZSB2aWRlbyBJRCBmb3IgYW4gYWxsb3dlZCBZb3VUdWJlIFVSTCwgb3RoZXJ3aXNlIGBgTm9uZWBgLgoKICAgIEhvc3QgbWF0Y2hpbmcgaXMgZXhhY3Qgc28gbG9vay1hbGlrZXMgYW5kIG90aGVyIHNpdGVzIHdpdGggYSBgYHZgYCBxdWVyeQogICAgcGFyYW1ldGVyIGNhbm5vdCBiZSBjbGFzc2lmaWVkIGFzIFlvdVR1YmUgVVJMcy4KICAgICIiIgogICAgaWYgbm90IGlzaW5zdGFuY2UodXJsLCBzdHIpOgogICAgICAgIHJldHVybiBOb25lCgogICAgcGFyc2VkID0gdXJscGFyc2UodXJsLnN0cmlwKCkpCiAgICBpZiBwYXJzZWQuc2NoZW1lLmxvd2VyKCkgbm90IGluIHsiaHR0cCIsICJodHRwcyJ9OgogICAgICAgIHJldHVybiBOb25lCgogICAgaG9zdG5hbWUgPSAocGFyc2VkLmhvc3RuYW1lIG9yICIiKS5sb3dlcigpLnJzdHJpcCgiLiIpCiAgICBpZiBob3N0bmFtZSBub3QgaW4gX1lPVVRVQkVfSE9TVFM6CiAgICAgICAgcmV0dXJuIE5vbmUKCiAgICBpZiBob3N0bmFtZSA9PSAieW91dHUuYmUiOgogICAgICAgIHZpZGVvX2lkID0gcGFyc2VkLnBhdGgubHN0cmlwKCIvIikuc3BsaXQoIi8iLCAxKVswXQogICAgICAgIHJldHVybiBfdmFsaWRfeW91dHViZV92aWRlb19pZCh2aWRlb19pZCkKCiAgICBxdWVyeV9pZHMgPSBwYXJzZV9xcyhwYXJzZWQucXVlcnkpLmdldCgidiIsIFtdKQogICAgaWYgbGVuKHF1ZXJ5X2lkcykgPT0gMSBhbmQgKHZpZGVvX2lkIDo9IF92YWxpZF95b3V0dWJlX3ZpZGVvX2lkKHF1ZXJ5X2lkc1swXSkpOgogICAgICAgIHJldHVybiB2aWRlb19pZAoKICAgIHBhdGhfcGFydHMgPSBbcGFydCBmb3IgcGFydCBpbiBwYXJzZWQucGF0aC5zcGxpdCgiLyIpIGlmIHBhcnRdCiAgICBpZiBsZW4ocGF0aF9wYXJ0cykgPj0gMiBhbmQgcGF0aF9wYXJ0c1swXSBpbiB7ImVtYmVkIiwgInNob3J0cyIsICJ2In06CiAgICAgICAgcmV0dXJuIF92YWxpZF95b3V0dWJlX3ZpZGVvX2lkKHBhdGhfcGFydHNbMV0pCgogICAgcmV0dXJuIE5vbmUKCgpkZWYgaXNfeW91dHViZV91cmwodXJsOiBzdHIpIC0+IGJvb2w6CiAgICByZXR1cm4gZXh0cmFjdF95b3V0dWJlX2lkKHVybCkgaXMgbm90IE5vbmUKCgojIFBsYXRmb3JtcyBzdXBwb3J0ZWQgdmlhIHl0LWRscCAoYXVkaW8gZG93bmxvYWQgKyBHcm9xIFdoaXNwZXIpCl9TVVBQT1JURURfUExBVEZPUk1TID0gewogICAgInZrIjogcmUuY29tcGlsZShyIig/OnZrXC5jb20vdmlkZW98dmt2aWRlb1wucnV8dmtcLmNvbS9jbGlwKSIsIHJlLklHTk9SRUNBU0UpLAogICAgInJ1dHViZSI6IHJlLmNvbXBpbGUociJydXR1YmVcLnJ1L3ZpZGVvLyIsIHJlLklHTk9SRUNBU0UpLAogICAgImR6ZW4iOiByZS5jb21waWxlKHIiZHplblwucnUvKD86dmlkZW98d2F0Y2gpIiwgcmUuSUdOT1JFQ0FTRSksCiAgICAib2siOiByZS5jb21waWxlKHIib2tcLnJ1L3ZpZGVvLyIsIHJlLklHTk9SRUNBU0UpLAogICAgInlhbmRleF9tdXNpYyI6IHJlLmNvbXBpbGUociJtdXNpY1wueWFuZGV4XC4oPzpydXxjb20pL2FsYnVtLy4rL3RyYWNrLyIsIHJlLklHTk9SRUNBU0UpLAogICAgInR3aXRjaCI6IHJlLmNvbXBpbGUociIoPzp0d2l0Y2hcLnR2L3xjbGlwc1wudHdpdGNoXC50di8pIiwgcmUuSUdOT1JFQ0FTRSksCiAgICAidmltZW8iOiByZS5jb21waWxlKHIidmltZW9cLmNvbS9cZCsiLCByZS5JR05PUkVDQVNFKSwKICAgICJzb3VuZGNsb3VkIjogcmUuY29tcGlsZShyInNvdW5kY2xvdWRcLmNvbS8iLCByZS5JR05PUkVDQVNFKSwKICAgICJ0ZWxlZ3JhbSI6IHJlLmNvbXBpbGUociJ0XC5tZS8uKy9cZCsiLCByZS5JR05PUkVDQVNFKSwKICAgICJydW1ibGUiOiByZS5jb21waWxlKHIicnVtYmxlXC5jb20vIiwgcmUuSUdOT1JFQ0FTRSksCiAgICAiYXBwbGVfcG9kY2FzdHMiOiByZS5jb21waWxlKHIicG9kY2FzdHNcLmFwcGxlXC5jb20vIiwgcmUuSUdOT1JFQ0FTRSksCiAgICAiYmlsaWJpbGkiOiByZS5jb21waWxlKHIiYmlsaWJpbGlcLmNvbS92aWRlby8iLCByZS5JR05PUkVDQVNFKSwKICAgICJjb3ViIjogcmUuY29tcGlsZShyImNvdWJcLmNvbS92aWV3LyIsIHJlLklHTk9SRUNBU0UpLAp9CgoKZGVmIGRldGVjdF9wbGF0Zm9ybSh1cmw6IHN0cikgLT4gc3RyIHwgTm9uZToKICAgICIiIkRldGVjdCB2aWRlbyBwbGF0Zm9ybSBmcm9tIFVSTC4gUmV0dXJucyBwbGF0Zm9ybSBuYW1lIG9yIE5vbmUuIiIiCiAgICBpZiBpc195b3V0dWJlX3VybCh1cmwpOgogICAgICAgIHJldHVybiAieW91dHViZSIKICAgIGZvciBuYW1lLCBwYXR0ZXJuIGluIF9TVVBQT1JURURfUExBVEZPUk1TLml0ZW1zKCk6CiAgICAgICAgaWYgcGF0dGVybi5zZWFyY2godXJsKToKICAgICAgICAgICAgcmV0dXJuIG5hbWUKICAgIHJldHVybiBOb25lCgoKCmFzeW5jIGRlZiBnZXRfeW91dHViZV90cmFuc2NyaXB0KHVybDogc3RyKSAtPiBUcmFuc2NyaXB0OgogICAgZnJvbSB5b3V0dWJlX3RyYW5zY3JpcHRfYXBpIGltcG9ydCBZb3VUdWJlVHJhbnNjcmlwdEFwaQoKICAgIHZpZGVvX2lkID0gZXh0cmFjdF95b3V0dWJlX2lkKHVybCkKICAgIGlmIG5vdCB2aWRlb19pZDoKICAgICAgICByYWlzZSBWYWx1ZUVycm9yKCJJbnZhbGlkIFlvdVR1YmUgVVJMLiBDaGVjayB0aGUgbGluayBhbmQgdHJ5IGFnYWluLiIpCgogICAgdHJ5OgogICAgICAgIHl0ID0gWW91VHViZVRyYW5zY3JpcHRBcGkoKQogICAgICAgIHRyYW5zY3JpcHRfbGlzdCA9IHl0Lmxpc3QodmlkZW9faWQpCiAgICBleGNlcHQgRXhjZXB0aW9uIGFzIGU6CiAgICAgICAgbXNnID0gc3RyKGUpCiAgICAgICAgaWYgInVucGxheWFibGUiIGluIG1zZy5sb3dlcigpIG9yICJ1bmF2YWlsYWJsZSIgaW4gbXNnLmxvd2VyKCkgb3IgIm5vdCBhdmFpbGFibGUiIGluIG1zZy5sb3dlcigpOgogICAgICAgICAgICByYWlzZSBWYWx1ZUVycm9yKAogICAgICAgICAgICAgICAgIlRoaXMgdmlkZW8gaXMgdW5hdmFpbGFibGUgb3IgcmVzdHJpY3RlZC4gIgogICAgICAgICAgICAgICAgIlRyeSB1cGxvYWRpbmcgdGhlIGF1ZGlvL3ZpZGVvIGZpbGUgaW5zdGVhZC4iCiAgICAgICAgICAgICkKICAgICAgICBpZiAibm8gdHJhbnNjcmlwdCIgaW4gbXNnLmxvd2VyKCkgb3IgImNvdWxkIG5vdCByZXRyaWV2ZSIgaW4gbXNnLmxvd2VyKCk6CiAgICAgICAgICAgIHJhaXNlIFZhbHVlRXJyb3IoCiAgICAgICAgICAgICAgICAiTm8gc3VidGl0bGVzIGZvdW5kIGZvciB0aGlzIHZpZGVvLiAiCiAgICAgICAgICAgICAgICAiVHJ5IHVwbG9hZGluZyB0aGUgYXVkaW8vdmlkZW8gZmlsZSDigJQgaXQgd2lsbCBiZSB0cmFuc2NyaWJlZCBpbiB5b3VyIGJyb3dzZXIuIgogICAgICAgICAgICApCiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcihmIkNvdWxkIG5vdCBnZXQgdHJhbnNjcmlwdDoge21zZ1s6MTUwXX0iKQoKICAgICMgUHJlZmVyIG1hbnVhbCB0cmFuc2NyaXB0cywgdGhlbiBhdXRvLWdlbmVyYXRlZAogICAgdHJhbnNjcmlwdF9vYmogPSBOb25lCiAgICBzb3VyY2UgPSAieW91dHViZV9hdXRvIgogICAgbGFuZyA9ICJlbiIKCiAgICB0cnk6CiAgICAgICAgZm9yIHQgaW4gdHJhbnNjcmlwdF9saXN0OgogICAgICAgICAgICBpZiBub3QgdC5pc19nZW5lcmF0ZWQ6CiAgICAgICAgICAgICAgICB0cmFuc2NyaXB0X29iaiA9IHQKICAgICAgICAgICAgICAgIHNvdXJjZSA9ICJ5b3V0dWJlX21hbnVhbCIKICAgICAgICAgICAgICAgIGxhbmcgPSB0Lmxhbmd1YWdlX2NvZGUKICAgICAgICAgICAgICAgIGJyZWFrCiAgICBleGNlcHQgRXhjZXB0aW9uIGFzIGU6CiAgICAgICAgbG9nZ2VyLndhcm5pbmcoIkVycm9yIGl0ZXJhdGluZyBtYW51YWwgdHJhbnNjcmlwdHMgZm9yIHt9OiB7fSIsIHZpZGVvX2lkLCBlKQoKICAgIGlmIHRyYW5zY3JpcHRfb2JqIGlzIE5vbmU6CiAgICAgICAgdHJ5OgogICAgICAgICAgICBmb3IgdCBpbiB0cmFuc2NyaXB0X2xpc3Q6CiAgICAgICAgICAgICAgICB0cmFuc2NyaXB0X29iaiA9IHQKICAgICAgICAgICAgICAgIHNvdXJjZSA9ICJ5b3V0dWJlX2F1dG8iCiAgICAgICAgICAgICAgICBsYW5nID0gdC5sYW5ndWFnZV9jb2RlCiAgICAgICAgICAgICAgICBicmVhawogICAgICAgIGV4Y2VwdCBFeGNlcHRpb24gYXMgZToKICAgICAgICAgICAgbG9nZ2VyLndhcm5pbmcoIkVycm9yIGl0ZXJhdGluZyBhdXRvIHRyYW5zY3JpcHRzIGZvciB7fToge30iLCB2aWRlb19pZCwgZSkKCiAgICBpZiB0cmFuc2NyaXB0X29iaiBpcyBOb25lOgogICAgICAgIHJhaXNlIFZhbHVlRXJyb3IoCiAgICAgICAgICAgICJObyBzdWJ0aXRsZXMgZm91bmQgZm9yIHRoaXMgdmlkZW8uICIKICAgICAgICAgICAgIlRyeSB1cGxvYWRpbmcgdGhlIGF1ZGlvL3ZpZGVvIGZpbGUgaW5zdGVhZC4iCiAgICAgICAgKQoKICAgIHNuaXBwZXRzID0gdHJhbnNjcmlwdF9vYmouZmV0Y2goKQogICAgc2VnbWVudHMgPSBbXQogICAgZnVsbF90ZXh0X3BhcnRzID0gW10KCiAgICBmb3IgcyBpbiBzbmlwcGV0czoKICAgICAgICBzZWdtZW50cy5hcHBlbmQoeyJzdGFydCI6IHMuc3RhcnQsICJ0ZXh0Ijogcy50ZXh0fSkKICAgICAgICBmdWxsX3RleHRfcGFydHMuYXBwZW5kKHMudGV4dCkKCiAgICByYXdfdGV4dCA9ICIgIi5qb2luKGZ1bGxfdGV4dF9wYXJ0cykKICAgIGNsZWFuZWQgPSBjbGVhbl90cmFuc2NyaXB0KHJhd190ZXh0KSBpZiBzb3VyY2UgPT0gInlvdXR1YmVfYXV0byIgZWxzZSByYXdfdGV4dAoKICAgIHJldHVybiBUcmFuc2NyaXB0KAogICAgICAgIHRleHQ9Y2xlYW5lZCwKICAgICAgICBzZWdtZW50cz1zZWdtZW50cywKICAgICAgICBzb3VyY2U9c291cmNlLAogICAgICAgIGxhbmd1YWdlPWxhbmcsCiAgICApCgoKZGVmIGNsZWFuX3RyYW5zY3JpcHQodGV4dDogc3RyKSAtPiBzdHI6CiAgICAiIiJSZW1vdmUgbm9pc2UgZnJvbSBhdXRvLWdlbmVyYXRlZCBzdWJ0aXRsZXMuIiIiCiAgICB0ZXh0ID0gX05PSVNFX1BBVFRFUk5TLnN1YigiIiwgdGV4dCkKICAgICMgRGVkdXBsaWNhdGUgY29uc2VjdXRpdmUgaWRlbnRpY2FsIHBocmFzZXMgKGNvbW1vbiBpbiBhdXRvLXN1YnMpCiAgICB3b3JkcyA9IHRleHQuc3BsaXQoKQogICAgY2xlYW5lZCA9IFtdCiAgICBwcmV2X2NodW5rID0gIiIKICAgIGZvciBpIGluIHJhbmdlKDAsIGxlbih3b3JkcyksIDUpOgogICAgICAgIGNodW5rID0gIiAiLmpvaW4od29yZHNbaSA6IGkgKyA1XSkKICAgICAgICBpZiBjaHVuayAhPSBwcmV2X2NodW5rOgogICAgICAgICAgICBjbGVhbmVkLmFwcGVuZChjaHVuaykKICAgICAgICBwcmV2X2NodW5rID0gY2h1bmsKICAgIHRleHQgPSAiICIuam9pbihjbGVhbmVkKQogICAgdGV4dCA9IF9NVUxUSV9TUEFDRVMuc3ViKCIgIiwgdGV4dCkKICAgIHRleHQgPSBfTVVMVElfTkVXTElORVMuc3ViKCJcblxuIiwgdGV4dCkKICAgIHJldHVybiB0ZXh0LnN0cmlwKCkKCgpkZWYgZnJvbV91c2VyX3Bhc3RlKHRleHQ6IHN0ciwgbGFuZ3VhZ2U6IHN0ciA9ICJ1bmtub3duIikgLT4gVHJhbnNjcmlwdDoKICAgIHJldHVybiBUcmFuc2NyaXB0KAogICAgICAgIHRleHQ9dGV4dC5zdHJpcCgpLAogICAgICAgIHNlZ21lbnRzPVtdLAogICAgICAgIHNvdXJjZT0idXNlcl9wYXN0ZSIsCiAgICAgICAgbGFuZ3VhZ2U9bGFuZ3VhZ2UsCiAgICApCg==
+"""Extract transcripts from video URLs.
+
+Supported platforms:
+- YouTube (via youtube-transcript-api — instant, no API key needed)
+- VK Video, Rutube, and others (via yt-dlp + Groq Whisper)
+- Manual paste fallback
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from urllib.parse import parse_qs, urlparse
+
+from loguru import logger
+
+# Noise patterns in YouTube auto-generated subtitles
+_NOISE_PATTERNS = re.compile(
+    r"\[(?:Music|Applause|Laughter|Cheering|Silence|Inaudible|Foreign)\]",
+    re.IGNORECASE,
+)
+_MULTI_SPACES = re.compile(r"[ \t]+")
+_MULTI_NEWLINES = re.compile(r"\n{3,}")
+
+
+@dataclass
+class Transcript:
+    text: str
+    segments: list[dict]  # [{"start": float, "text": str}, ...]
+    source: str  # "youtube_auto", "youtube_manual", "user_paste"
+    language: str
+
+
+_YOUTUBE_HOSTS = frozenset(
+    {
+        "youtube.com",
+        "www.youtube.com",
+        "m.youtube.com",
+        "music.youtube.com",
+        "www.youtube-nocookie.com",
+        "youtu.be",
+    }
+)
+_YOUTUBE_VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}\Z")
+
+
+def _valid_youtube_video_id(value: str | None) -> str | None:
+    if value and _YOUTUBE_VIDEO_ID.fullmatch(value):
+        return value
+    return None
+
+
+def extract_youtube_id(url: str) -> str | None:
+    """Return the video ID for an allowed YouTube URL, otherwise ``None``.
+
+    Host matching is exact so look-alikes and other sites with a ``v`` query
+    parameter cannot be classified as YouTube URLs.
+    """
+    if not isinstance(url, str):
+        return None
+
+    parsed = urlparse(url.strip())
+    if parsed.scheme.lower() not in {"http", "https"}:
+        return None
+
+    hostname = (parsed.hostname or "").lower().rstrip(".")
+    if hostname not in _YOUTUBE_HOSTS:
+        return None
+
+    if hostname == "youtu.be":
+        video_id = parsed.path.lstrip("/").split("/", 1)[0]
+        return _valid_youtube_video_id(video_id)
+
+    query_ids = parse_qs(parsed.query).get("v", [])
+    if len(query_ids) == 1 and (video_id := _valid_youtube_video_id(query_ids[0])):
+        return video_id
+
+    path_parts = [part for part in parsed.path.split("/") if part]
+    if len(path_parts) >= 2 and path_parts[0] in {"embed", "shorts", "v"}:
+        return _valid_youtube_video_id(path_parts[1])
+
+    return None
+
+
+def is_youtube_url(url: str) -> bool:
+    return extract_youtube_id(url) is not None
+
+
+# Platforms supported via yt-dlp (audio download + Groq Whisper)
+_SUPPORTED_PLATFORMS = {
+    "vk": re.compile(r"(?:vk\.com/video|vkvideo\.ru|vk\.com/clip)", re.IGNORECASE),
+    "rutube": re.compile(r"rutube\.ru/video/", re.IGNORECASE),
+    "dzen": re.compile(r"dzen\.ru/(?:video|watch)", re.IGNORECASE),
+    "ok": re.compile(r"ok\.ru/video/", re.IGNORECASE),
+    "yandex_music": re.compile(r"music\.yandex\.(?:ru|com)/album/.+/track/", re.IGNORECASE),
+    "twitch": re.compile(r"(?:twitch\.tv/|clips\.twitch\.tv/)", re.IGNORECASE),
+    "vimeo": re.compile(r"vimeo\.com/\d+", re.IGNORECASE),
+    "soundcloud": re.compile(r"soundcloud\.com/", re.IGNORECASE),
+    "telegram": re.compile(r"t\.me/.+/\d+", re.IGNORECASE),
+    "rumble": re.compile(r"rumble\.com/", re.IGNORECASE),
+    "apple_podcasts": re.compile(r"podcasts\.apple\.com/", re.IGNORECASE),
+    "bilibili": re.compile(r"bilibili\.com/video/", re.IGNORECASE),
+    "coub": re.compile(r"coub\.com/view/", re.IGNORECASE),
+}
+
+
+def detect_platform(url: str) -> str | None:
+    """Detect video platform from URL. Returns platform name or None."""
+    if is_youtube_url(url):
+        return "youtube"
+    for name, pattern in _SUPPORTED_PLATFORMS.items():
+        if pattern.search(url):
+            return name
+    return None
+
+
+
+async def get_youtube_transcript(url: str) -> Transcript:
+    from youtube_transcript_api import YouTubeTranscriptApi
+
+    video_id = extract_youtube_id(url)
+    if not video_id:
+        raise ValueError("Invalid YouTube URL. Check the link and try again.")
+
+    try:
+        yt = YouTubeTranscriptApi()
+        transcript_list = yt.list(video_id)
+    except Exception as e:
+        msg = str(e)
+        if "unplayable" in msg.lower() or "unavailable" in msg.lower() or "not available" in msg.lower():
+            raise ValueError(
+                "This video is unavailable or restricted. "
+                "Try uploading the audio/video file instead."
+            )
+        if "no transcript" in msg.lower() or "could not retrieve" in msg.lower():
+            raise ValueError(
+                "No subtitles found for this video. "
+                "Try uploading the audio/video file — it will be transcribed in your browser."
+            )
+        raise ValueError(f"Could not get transcript: {msg[:150]}")
+
+    # Prefer manual transcripts, then auto-generated
+    transcript_obj = None
+    source = "youtube_auto"
+    lang = "en"
+
+    try:
+        for t in transcript_list:
+            if not t.is_generated:
+                transcript_obj = t
+                source = "youtube_manual"
+                lang = t.language_code
+                break
+    except Exception as e:
+        logger.warning("Error iterating manual transcripts for {}: {}", video_id, e)
+
+    if transcript_obj is None:
+        try:
+            for t in transcript_list:
+                transcript_obj = t
+                source = "youtube_auto"
+                lang = t.language_code
+                break
+        except Exception as e:
+            logger.warning("Error iterating auto transcripts for {}: {}", video_id, e)
+
+    if transcript_obj is None:
+        raise ValueError(
+            "No subtitles found for this video. "
+            "Try uploading the audio/video file instead."
+        )
+
+    snippets = transcript_obj.fetch()
+    segments = []
+    full_text_parts = []
+
+    for s in snippets:
+        segments.append({"start": s.start, "text": s.text})
+        full_text_parts.append(s.text)
+
+    raw_text = " ".join(full_text_parts)
+    cleaned = clean_transcript(raw_text) if source == "youtube_auto" else raw_text
+
+    return Transcript(
+        text=cleaned,
+        segments=segments,
+        source=source,
+        language=lang,
+    )
+
+
+def clean_transcript(text: str) -> str:
+    """Remove noise from auto-generated subtitles."""
+    text = _NOISE_PATTERNS.sub("", text)
+    # Deduplicate consecutive identical phrases (common in auto-subs)
+    words = text.split()
+    cleaned = []
+    prev_chunk = ""
+    for i in range(0, len(words), 5):
+        chunk = " ".join(words[i : i + 5])
+        if chunk != prev_chunk:
+            cleaned.append(chunk)
+        prev_chunk = chunk
+    text = " ".join(cleaned)
+    text = _MULTI_SPACES.sub(" ", text)
+    text = _MULTI_NEWLINES.sub("\n\n", text)
+    return text.strip()
+
+
+def from_user_paste(text: str, language: str = "unknown") -> Transcript:
+    return Transcript(
+        text=text.strip(),
+        segments=[],
+        source="user_paste",
+        language=language,
+    )
