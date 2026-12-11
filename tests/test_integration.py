@@ -383,6 +383,7 @@ class TestDetectPlatform:
             # Coub
             ("https://coub.com/view/abc123", "coub"),
             # Unsupported
+            ("https://example.com/watch?v=abcdefghijk", None),
             ("https://example.com/video/123", None),
             ("https://tiktok.com/@user/video/123", None),
             ("", None),
