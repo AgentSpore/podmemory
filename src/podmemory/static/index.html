@@ -38,6 +38,8 @@
   --radius: 0;
   --border-w: 2.5px;
   --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --nav-safe-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  --nav-reserved-space: calc(96px + env(safe-area-inset-bottom, 0px));
 }
 
 [data-theme="dark"] {
@@ -59,7 +61,10 @@
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
-html { font-size: 16px; }
+html {
+  font-size: 16px;
+  scroll-padding-bottom: var(--nav-reserved-space);
+}
 
 body {
   font-family: var(--font-body);
@@ -84,9 +89,29 @@ body::before {
 #app {
   max-width: 600px;
   margin: 0 auto;
-  padding: 0 16px 110px;
+  padding: 0 16px var(--nav-reserved-space);
   position: relative;
   z-index: 1;
+}
+
+/* Keep form controls, feedback, and action buttons reachable above the fixed tab bar. */
+.model-row,
+#reviewBlock,
+#results,
+.library-actions,
+.quiz-ratings,
+.analyze-btn,
+.action-btn,
+.model-select,
+.url-input,
+.transcript-area textarea,
+#reviewText {
+  scroll-margin-bottom: var(--nav-reserved-space);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent2);
+  outline-offset: 3px;
 }
 
 /* ─── Header ─── */
@@ -860,15 +885,21 @@ header {
 /* ─── Tab Bar ─── */
 nav {
   position: fixed;
-  bottom: 16px;
+  bottom: var(--nav-safe-bottom);
   left: 50%;
   transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   background: var(--surface);
   border: var(--border-w) solid var(--border);
   box-shadow: var(--shadow);
   display: flex;
   z-index: 200;
   overflow: hidden;
+}
+
+nav .tab {
+  scroll-margin-bottom: var(--nav-reserved-space);
 }
 
 .tab {
