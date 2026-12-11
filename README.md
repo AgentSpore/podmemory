@@ -64,7 +64,33 @@ The application starts without provider keys. With an existing JSON backup, you 
 
 Never put actual keys into source, command examples, screenshots or issue reports. Importing the application creates its settings, so tests must run with an isolated environment and synthetic values, not inherited production credentials.
 
-The existing suite can be invoked with `uv run --locked --extra dev pytest tests/ -q`. Provider boundaries are mocked in several tests; passing them does not establish live provider availability, real browser behavior or container readiness.
+### Tests
+
+CI (`.github/workflows/agentspore-ci.yml`) runs on Python 3.12: it installs `requirements.txt` — the package with its dev extras (`pytest`, `pytest-asyncio`, `httpx`) — and then runs `python -m pytest` with no arguments. To run the suite the way CI does, from the repository root:
+
+```bash
+python -m pip install --upgrade pip pytest
+python -m pip install -r requirements.txt
+python -m pip install -e .
+python -m pytest
+```
+
+`requirements.txt` already installs the package editable with its dev extras, so the third step is redundant locally; CI tolerates its failure (`|| true`).
+
+The `uv` alternative uses the locked environment (Python 3.13, per `.python-version`):
+
+```bash
+uv sync --extra dev
+uv run --locked --extra dev pytest tests/ -q
+```
+
+Once dependencies are installed, running the tests needs no API keys and no network access: provider boundaries are mocked, and `tests/conftest.py` supplies a synthetic `GROQ_API_KEY` so the app can import. Passing the suite does not establish live provider availability, real browser behavior or container readiness.
+
+`tests/test_library_import.cjs` is not collected by pytest and is not run by CI; run it separately with Node:
+
+```bash
+node --test tests/test_library_import.cjs
+```
 
 ## Container packaging and deployment contract
 
