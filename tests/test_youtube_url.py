@@ -1,1 +1,83 @@
-IiIiSG9zdC1hd2FyZSBZb3VUdWJlIFVSTCBleHRyYWN0aW9uIGFuZCBwbGF0Zm9ybSBjbGFzc2lmaWNhdGlvbi4iIiIKCmltcG9ydCBweXRlc3QKCmZyb20gcG9kbWVtb3J5LnNlcnZpY2VzLnRyYW5zY3JpcHQgaW1wb3J0IGRldGVjdF9wbGF0Zm9ybSwgZXh0cmFjdF95b3V0dWJlX2lkLCBpc195b3V0dWJlX3VybAoKClZJREVPX0lEID0gImRRdzR3OVdnWGNRIgoKCkBweXRlc3QubWFyay5wYXJhbWV0cml6ZSgKICAgICgidXJsIiwgImV4cGVjdGVkIiksCiAgICBbCiAgICAgICAgKGYiaHR0cHM6Ly95b3V0dWJlLmNvbS93YXRjaD92PXtWSURFT19JRH0iLCBWSURFT19JRCksCiAgICAgICAgKGYiaHR0cHM6Ly93d3cueW91dHViZS5jb20vd2F0Y2g/dj17VklERU9fSUR9IiwgVklERU9fSUQpLAogICAgICAgIChmImh0dHBzOi8vbS55b3V0dWJlLmNvbS93YXRjaD92PXtWSURFT19JRH0iLCBWSURFT19JRCksCiAgICAgICAgKGYiaHR0cHM6Ly9tdXNpYy55b3V0dWJlLmNvbS93YXRjaD92PXtWSURFT19JRH0mbGlzdD1SRHtWSURFT19JRH0iLCBWSURFT19JRCksCiAgICAgICAgKGYiaHR0cDovL3d3dy55b3V0dWJlLmNvbS93YXRjaD9mZWF0dXJlPXNoYXJlZCZ2PXtWSURFT19JRH0mdD00MiIsIFZJREVPX0lEKSwKICAgICAgICAoZiJodHRwczovL3d3dy55b3V0dWJlLmNvbS9lbWJlZC97VklERU9fSUR9IiwgVklERU9fSUQpLAogICAgICAgIChmImh0dHBzOi8vd3d3LnlvdXR1YmUtbm9jb29raWUuY29tL2VtYmVkL3tWSURFT19JRH0/cmVsPTAiLCBWSURFT19JRCksCiAgICAgICAgKGYiaHR0cHM6Ly95b3V0dWJlLmNvbS9zaG9ydHMve1ZJREVPX0lEfSIsIFZJREVPX0lEKSwKICAgICAgICAoZiJodHRwczovL20ueW91dHViZS5jb20vc2hvcnRzL3tWSURFT19JRH0/ZmVhdHVyZT1zaGFyZSIsIFZJREVPX0lEKSwKICAgICAgICAoZiJodHRwczovL3d3dy55b3V0dWJlLmNvbS92L3tWSURFT19JRH0iLCBWSURFT19JRCksCiAgICAgICAgKGYiaHR0cHM6Ly95b3V0dS5iZS97VklERU9fSUR9IiwgVklERU9fSUQpLAogICAgICAgIChmImh0dHBzOi8veW91dHUuYmUve1ZJREVPX0lEfT9zaT10cmFja2luZy12YWx1ZSIsIFZJREVPX0lEKSwKICAgICAgICAjIFVSTCBjb21wb25lbnRzIGFuZCBsZXR0ZXIgY2FzZSBkbyBub3QgY2hhbmdlIHRoZSB2aWRlbyBpZGVudGl0eS4KICAgICAgICAoZiJodHRwczovL1lPVVRVQkUuQ09NL3dhdGNoP3Y9e1ZJREVPX0lEfSIsIFZJREVPX0lEKSwKICAgICAgICAoZiJodHRwczovL1lvVXRVLkJFL3tWSURFT19JRH0iLCBWSURFT19JRCksCiAgICAgICAgKCJodHRwczovL3lvdXR1YmUuY29tL3dhdGNoP3Y9YWJjZGVmZ2hpamsiLCAiYWJjZGVmZ2hpamsiKSwKICAgIF0sCikKZGVmIHRlc3Rfc3VwcG9ydGVkX3lvdXR1YmVfZm9ybXNfcmV0dXJuX2V4YWN0X2lkKHVybDogc3RyLCBleHBlY3RlZDogc3RyKToKICAgIGFzc2VydCBleHRyYWN0X3lvdXR1YmVfaWQodXJsKSA9PSBleHBlY3RlZAogICAgYXNzZXJ0IGlzX3lvdXR1YmVfdXJsKHVybCkgaXMgVHJ1ZQogICAgYXNzZXJ0IGRldGVjdF9wbGF0Zm9ybSh1cmwpID09ICJ5b3V0dWJlIgoKCkBweXRlc3QubWFyay5wYXJhbWV0cml6ZSgKICAgICJ1cmwiLAogICAgWwogICAgICAgICMgVGhlIGJ1ZyByZXBvcnQncyBmb3JlaWduLWhvc3QgcXVlcnktc3RyaW5nIGNhc2UuCiAgICAgICAgZiJodHRwczovL2V4YW1wbGUuY29tL3dhdGNoP3Y9e1ZJREVPX0lEfSIsCiAgICAgICAgZiJodHRwczovL25vdHlvdXR1YmUuY29tL3dhdGNoP3Y9e1ZJREVPX0lEfSIsCiAgICAgICAgZiJodHRwczovL3lvdXR1YmUuY29tLmV4YW1wbGUub3JnL3dhdGNoP3Y9e1ZJREVPX0lEfSIsCiAgICAgICAgZiJodHRwczovL2V2aWwueW91dHViZS5jb20vd2F0Y2g/dj17VklERU9fSUR9IiwKICAgICAgICBmImh0dHBzOi8vIHlvdXR1YmUuY29tL3dhdGNoP3Y9e1ZJREVPX0lEfSIsCiAgICAgICAgZiJodHRwczovL3VzZXI6cGFzc0BleGFtcGxlLmNvbS93YXRjaD92PXtWSURFT19JRH0iLAogICAgICAgICMgTm9uLUhUVFAgc2NoZW1lcyBtdXN0IG5vdCBpbmhlcml0IFlvdVR1YmUgcmVjb2duaXRpb24uCiAgICAgICAgZiJqYXZhc2NyaXB0Omh0dHBzOi8veW91dHViZS5jb20vd2F0Y2g/dj17VklERU9fSUR9IiwKICAgICAgICBmImRhdGE6dGV4dC9wbGFpbixodHRwczovL3lvdXR1YmUuY29tL3dhdGNoP3Y9e1ZJREVPX0lEfSIsCiAgICAgICAgZiJmdHA6Ly95b3V0dWJlLmNvbS93YXRjaD92PXtWSURFT19JRH0iLAogICAgICAgIGYiLy95b3V0dWJlLmNvbS93YXRjaD92PXtWSURFT19JRH0iLAogICAgICAgICMgUmVjb2duaXplZCBob3N0cyB3aXRob3V0IGEgc3VwcG9ydGVkIHZpZGVvIGxvY2F0aW9uLgogICAgICAgICJodHRwczovL3lvdXR1YmUuY29tLyIsCiAgICAgICAgImh0dHBzOi8vd3d3LnlvdXR1YmUuY29tL2ZlZWQvdHJlbmRpbmciLAogICAgICAgICJodHRwczovL211c2ljLnlvdXR1YmUuY29tL3dhdGNoIiwKICAgICAgICAiaHR0cHM6Ly95b3V0dS5iZS8iLAogICAgICAgICMgTWFsZm9ybWVkIG9yIGFtYmlndW91cyBpZGVudGlmaWVycyAod3JvbmcgbGVuZ3RoIG9yIGR1cGxpY2F0ZSB2KS4KICAgICAgICAiaHR0cHM6Ly95b3V0dWJlLmNvbS93YXRjaD92PXNob3J0IiwKICAgICAgICAiaHR0cHM6Ly95b3V0dWJlLmNvbS93YXRjaD92PSIgKyAieCIgKiAxMiwKICAgICAgICAiaHR0cHM6Ly95b3V0dWJlLmNvbS9lbWJlZC9zaG9ydCIsCiAgICAgICAgImh0dHBzOi8veW91dHViZS5jb20vc2hvcnRzLyIgKyAieCIgKiAxMiwKICAgICAgICAiaHR0cHM6Ly95b3V0dS5iZS9zaG9ydCIsCiAgICAgICAgZiJodHRwczovL3lvdXR1YmUuY29tL3dhdGNoP3Y9e1ZJREVPX0lEfSZ2PWFhYWFhYWFhYWFhIiwKICAgICAgICAjIE5vbi1zdHJpbmcgYW5kIGVtcHR5IGlucHV0LgogICAgICAgICIiLAogICAgICAgICJub3QtYS11cmwiLAogICAgXSwKKQpkZWYgdGVzdF9mb3JlaWduX2ludmFsaWRfb3JfdW5zdXBwb3J0ZWRfdXJsc19yZXR1cm5fbm9uZSh1cmw6IHN0cik6CiAgICBhc3NlcnQgZXh0cmFjdF95b3V0dWJlX2lkKHVybCkgaXMgTm9uZQogICAgYXNzZXJ0IGlzX3lvdXR1YmVfdXJsKHVybCkgaXMgRmFsc2UKICAgIGFzc2VydCBkZXRlY3RfcGxhdGZvcm0odXJsKSAhPSAieW91dHViZSIKCgpkZWYgdGVzdF9ub25fc3RyaW5nX2lucHV0X3JldHVybnNfbm9uZSgpOgogICAgYXNzZXJ0IGV4dHJhY3RfeW91dHViZV9pZChOb25lKSBpcyBOb25lICAjIHR5cGU6IGlnbm9yZVthcmctdHlwZV0KICAgIGFzc2VydCBleHRyYWN0X3lvdXR1YmVfaWQoMTIzKSBpcyBOb25lICAjIHR5cGU6IGlnbm9yZVthcmctdHlwZV0KCgpkZWYgdGVzdF9sb29rYWxpa2VfaG9zdF9mYWxsc190aHJvdWdoX3RvX2l0c19hY3R1YWxfcGxhdGZvcm0oKToKICAgICMgRXhpc3RpbmcgYnJvYWQgcGxhdGZvcm0gZGV0ZWN0aW9uIHN0aWxsIHdvcmtzIGluZGVwZW5kZW50bHkuCiAgICBhc3NlcnQgZGV0ZWN0X3BsYXRmb3JtKCJodHRwczovL3ZpbWVvLmNvbS8xMjM0NTY3ODkiKSA9PSAidmltZW8iCg==
+"""Host-aware YouTube URL extraction and platform classification."""
+
+import pytest
+
+from podmemory.services.transcript import detect_platform, extract_youtube_id, is_youtube_url
+
+
+VIDEO_ID = "dQw4w9WgXcQ"
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        (f"https://youtube.com/watch?v={VIDEO_ID}", VIDEO_ID),
+        (f"https://www.youtube.com/watch?v={VIDEO_ID}", VIDEO_ID),
+        (f"https://m.youtube.com/watch?v={VIDEO_ID}", VIDEO_ID),
+        (f"https://music.youtube.com/watch?v={VIDEO_ID}&list=RD{VIDEO_ID}", VIDEO_ID),
+        (f"http://www.youtube.com/watch?feature=shared&v={VIDEO_ID}&t=42", VIDEO_ID),
+        (f"https://www.youtube.com/embed/{VIDEO_ID}", VIDEO_ID),
+        (f"https://www.youtube-nocookie.com/embed/{VIDEO_ID}?rel=0", VIDEO_ID),
+        (f"https://youtube.com/shorts/{VIDEO_ID}", VIDEO_ID),
+        (f"https://m.youtube.com/shorts/{VIDEO_ID}?feature=share", VIDEO_ID),
+        (f"https://www.youtube.com/v/{VIDEO_ID}", VIDEO_ID),
+        (f"https://youtu.be/{VIDEO_ID}", VIDEO_ID),
+        (f"https://youtu.be/{VIDEO_ID}?si=tracking-value", VIDEO_ID),
+        # URL components and letter case do not change the video identity.
+        (f"https://YOUTUBE.COM/watch?v={VIDEO_ID}", VIDEO_ID),
+        (f"https://YoUtU.BE/{VIDEO_ID}", VIDEO_ID),
+        ("https://youtube.com/watch?v=abcdefghijk", "abcdefghijk"),
+    ],
+)
+def test_supported_youtube_forms_return_exact_id(url: str, expected: str):
+    assert extract_youtube_id(url) == expected
+    assert is_youtube_url(url) is True
+    assert detect_platform(url) == "youtube"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        # The bug report's foreign-host query-string case.
+        f"https://example.com/watch?v={VIDEO_ID}",
+        f"https://notyoutube.com/watch?v={VIDEO_ID}",
+        f"https://youtube.com.example.org/watch?v={VIDEO_ID}",
+        f"https://evil.youtube.com/watch?v={VIDEO_ID}",
+        f"https:// youtube.com/watch?v={VIDEO_ID}",
+        f"https://user:pass@example.com/watch?v={VIDEO_ID}",
+        # Non-HTTP schemes must not inherit YouTube recognition.
+        f"javascript:https://youtube.com/watch?v={VIDEO_ID}",
+        f"data:text/plain,https://youtube.com/watch?v={VIDEO_ID}",
+        f"ftp://youtube.com/watch?v={VIDEO_ID}",
+        f"//youtube.com/watch?v={VIDEO_ID}",
+        # Recognized hosts without a supported video location.
+        "https://youtube.com/",
+        "https://www.youtube.com/feed/trending",
+        "https://music.youtube.com/watch",
+        "https://youtu.be/",
+        # Malformed or ambiguous identifiers (wrong length or duplicate v).
+        "https://youtube.com/watch?v=short",
+        "https://youtube.com/watch?v=" + "x" * 12,
+        "https://youtube.com/embed/short",
+        "https://youtube.com/shorts/" + "x" * 12,
+        "https://youtu.be/short",
+        f"https://youtube.com/watch?v={VIDEO_ID}&v=aaaaaaaaaaa",
+        # Non-string and empty input.
+        "",
+        "not-a-url",
+    ],
+)
+def test_foreign_invalid_or_unsupported_urls_return_none(url: str):
+    assert extract_youtube_id(url) is None
+    assert is_youtube_url(url) is False
+    assert detect_platform(url) != "youtube"
+
+
+def test_non_string_input_returns_none():
+    assert extract_youtube_id(None) is None  # type: ignore[arg-type]
+    assert extract_youtube_id(123) is None  # type: ignore[arg-type]
+
+
+def test_lookalike_host_falls_through_to_its_actual_platform():
+    # Existing broad platform detection still works independently.
+    assert detect_platform("https://vimeo.com/123456789") == "vimeo"
