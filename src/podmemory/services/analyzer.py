@@ -82,7 +82,13 @@ _CACHE_TTL = 3600
 
 
 class AnalysisError(Exception):
-    pass
+    public_message = "Analysis failed. Try a different model."
+
+
+class ProviderAccessError(AnalysisError):
+    """All configured models share the same provider credentials."""
+
+    public_message = "Analysis is temporarily unavailable. Please try again later."
 
 
 def _cache_key(text: str, model: str) -> str:
@@ -150,6 +156,8 @@ async def _call_llm(model: str, messages: list[dict]) -> str:
             },
         )
 
+        if resp.status_code == 401:
+            raise ProviderAccessError("Analysis provider rejected authorization (401).")
         if resp.status_code != 200:
             err = resp.json().get("error", {}).get("message", resp.text[:200])
             raise AnalysisError(f"LLM error ({resp.status_code}): {err}")
@@ -240,7 +248,7 @@ async def analyze_transcript(transcript: Transcript, model: str = "", source_typ
     if not await filter_allowed_models([used_model], settings.llm_model):
         raise AnalysisError("Model is not available.")
     if not settings.openrouter_api_key:
-        raise AnalysisError(
+        raise ProviderAccessError(
             "No API key configured. Set PM_OPENROUTER_API_KEY or OPENROUTER_API_KEY."
         )
 
@@ -291,6 +299,8 @@ async def _analyze_with_models(
 
             return result
 
+        except ProviderAccessError:
+            raise
         except (AnalysisError, json.JSONDecodeError, httpx.TimeoutException, Exception) as e:
             if isinstance(e, AnalysisError):
                 last_error = e

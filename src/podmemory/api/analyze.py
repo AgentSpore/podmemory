@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import AsyncGenerator
 
 import genanki
-from fastapi import APIRouter, HTTPException, Request, UploadFile, File
+from fastapi import APIRouter, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse, Response
 from loguru import logger
 from sse_starlette.sse import EventSourceResponse
@@ -232,7 +232,7 @@ async def analyze_chapter(req: AnalyzeRequest):
         result = await analyze_transcript(transcript, req.model, source_type=req.source_type or "book")
     except AnalysisError as e:
         logger.error("Chapter analysis failed: {}", e)
-        raise HTTPException(502, "Analysis failed. Try a different model.")
+        raise HTTPException(502, e.public_message)
     return AnalysisResponse(**result)
 
 
@@ -324,7 +324,7 @@ async def analyze_video(req: AnalyzeRequest):
         result = await analyze_transcript(transcript, req.model, source_type=source_type)
     except AnalysisError as e:
         logger.error("Analysis failed: {}", e)
-        raise HTTPException(502, "Analysis failed. Try a different model.")
+        raise HTTPException(502, e.public_message)
 
     return AnalysisResponse(**result)
 
@@ -455,7 +455,7 @@ async def analyze_video_stream(req: AnalyzeRequest):
                 result = await analyze_transcript(transcript, req.model, source_type=source_type)
             except AnalysisError as e:
                 logger.error("Analysis failed: {}", e)
-                yield _sse_event("error", 0, "Analysis failed. Try a different model.")
+                yield _sse_event("error", 0, e.public_message)
                 return
 
             yield _sse_event("done", 100, "Analysis complete", result)
