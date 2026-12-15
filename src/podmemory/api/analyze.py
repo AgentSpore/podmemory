@@ -17,7 +17,7 @@ from starlette.types import Receive, Scope, Send
 
 from ..core.config import settings
 from ..schemas.analysis import AnalyzeRequest, AnalysisResponse, AnkiExportRequest
-from ..services.analyzer import analyze_transcript, AnalysisError
+from ..services.analyzer import GROQ_CHOICE, analyze_transcript, AnalysisError
 from ..services.model_catalog import fetch_free_models
 from ..services.transcript import (
     detect_platform,
@@ -123,11 +123,22 @@ class _TemporaryAudioResponse(FileResponse):
 
 @router.get("/config")
 async def get_config():
-    models = await fetch_free_models()
-    default = settings.llm_model
+    groq = settings.groq_analysis_available
+    models = []
+    if not groq or settings.openrouter_api_key:
+        models = [m for m in await fetch_free_models() if m["id"] != GROQ_CHOICE]
+    default = settings.llm_model if settings.llm_model != GROQ_CHOICE else ""
     free_ids = {m["id"] for m in models}
     if default not in free_ids and models:
         default = models[0]["id"]
+    if not models and default and settings.openrouter_api_key:
+        models.append({"id": default, "name": f"OpenRouter · {default}"})
+    if groq:
+        if not models:
+            # Browsers select the first option even without a selected attribute.
+            default = ""
+            models.append({"id": "", "name": "Choose a model"})
+        models.append({"id": GROQ_CHOICE, "name": "Groq · GPT-OSS 20B (short texts)"})
     return {
         "default_model": default,
         "models": models,
