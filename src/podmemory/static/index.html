@@ -265,6 +265,19 @@ header {
   margin: 20px 0;
 }
 
+#vireonixNotice {
+  margin-bottom: 20px;
+  padding: 14px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+#vireonixNotice a { color: inherit; text-decoration: underline; }
+#vireonixNotice label { display: flex; gap: 10px; padding-top: 12px; cursor: pointer; }
+#vireonixConsent { flex: 0 0 20px; height: 20px; margin-top: 2px; }
+
 .model-select {
   flex: 1;
   min-width: 0;
@@ -1024,6 +1037,15 @@ nav {
       <select class="model-select" id="modelSelect"><option>Loading...</option></select>
     </div>
 
+    <div id="vireonixNotice" hidden>
+      <p id="vireonixPolicy" data-i18n="publicOnly"></p>
+      <a href="https://vireonix.ai/privacy" target="_blank" rel="noopener noreferrer" data-i18n="privacyLink"></a>
+      <label>
+        <input type="checkbox" id="vireonixConsent" autocomplete="off" aria-describedby="vireonixPolicy">
+        <span data-i18n="sendToVireonix"></span>
+      </label>
+    </div>
+
     <button class="analyze-btn" id="analyzeBtn">
       <span class="btn-text" data-i18n="analyzeBtn">Analyze →</span>
       <span class="btn-loading"><span class="spinner"></span> <span data-i18n="analyzing">Extracting knowledge...</span></span>
@@ -1121,6 +1143,10 @@ const I18N = {
     dropText: 'Drop file here or <span style="color:var(--accent);font-weight:700;text-decoration:underline">browse</span>',
     dropFormats: 'PDF, MP3, MP4, WAV, WebM — articles, books, audio, video',
     orPaste: 'or paste text',
+    publicOnly: 'Public materials only. Vireonix may store your text and its responses and use them to train AI models.',
+    privacyLink: 'Vireonix privacy policy',
+    sendToVireonix: 'I agree to send this material to Vireonix for this analysis.',
+    confirmSharing: 'Confirm sharing with Vireonix first.',
     chooseModel: 'Choose a model', groqShort: 'Groq · GPT-OSS 20B (short texts)',
     modelLabel: 'Model',
     analyzeBtn: 'Analyze \u2192',
@@ -1158,6 +1184,10 @@ const I18N = {
     dropText: '\u041f\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u0444\u0430\u0439\u043b \u0438\u043b\u0438 <span style="color:var(--accent);font-weight:700;text-decoration:underline">\u0432\u044b\u0431\u0435\u0440\u0438\u0442\u0435</span>',
     dropFormats: 'MP3, MP4, WAV, WebM, M4A, OGG \u2014 \u0442\u0440\u0430\u043d\u0441\u043a\u0440\u0438\u0431\u0430\u0446\u0438\u044f \u043f\u0440\u044f\u043c\u043e \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435',
     orPaste: '\u0438\u043b\u0438 \u0432\u0441\u0442\u0430\u0432\u044c\u0442\u0435 \u0442\u0440\u0430\u043d\u0441\u043a\u0440\u0438\u043f\u0442',
+    publicOnly: 'Только общедоступные материалы. Vireonix может хранить ваш текст и ответы и использовать их для обучения моделей.',
+    privacyLink: 'Политика конфиденциальности Vireonix',
+    sendToVireonix: 'Разрешаю отправить этот материал в Vireonix для текущего разбора.',
+    confirmSharing: 'Подтвердите отправку в Vireonix.',
     chooseModel: 'Выберите модель', groqShort: 'Groq · GPT-OSS 20B (короткий текст)',
     modelLabel: '\u041c\u043e\u0434\u0435\u043b\u044c',
     analyzeBtn: '\u0410\u043d\u0430\u043b\u0438\u0437\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u2192',
@@ -1195,6 +1225,10 @@ const I18N = {
     dropText: '\u62d6\u653e\u6587\u4ef6\u6216 <span style="color:var(--accent);font-weight:700;text-decoration:underline">\u6d4f\u89c8</span>',
     dropFormats: 'MP3, MP4, WAV, WebM, M4A, OGG \u2014 \u5728\u6d4f\u89c8\u5668\u4e2d\u81ea\u52a8\u8f6c\u5f55',
     orPaste: '\u6216\u7c98\u8d34\u6587\u5b57\u7a3f',
+    publicOnly: '仅限公开资料。Vireonix 可能会保存您的文本和回复，并将其用于训练人工智能模型。',
+    privacyLink: 'Vireonix 隐私政策',
+    sendToVireonix: '我同意将此材料发送给 Vireonix 进行本次分析。',
+    confirmSharing: '请先确认发送至 Vireonix。',
     chooseModel: '请选择模型', groqShort: 'Groq · GPT-OSS 20B（短文本）',
     modelLabel: '\u6a21\u578b',
     analyzeBtn: '\u5206\u6790 \u2192',
@@ -1288,6 +1322,33 @@ function switchTab(tab) {
   if (tab === 'quiz') initQuiz();
 }
 
+const keylessModel = 'vireonix:auto';
+const modelPicker = document.getElementById('modelSelect');
+const sharing = document.getElementById('vireonixConsent');
+let materialVersion = 0;
+
+function resetSharing() {
+  materialVersion++;
+  sharing.checked = false;
+  document.getElementById('vireonixNotice').hidden = modelPicker.value !== keylessModel;
+}
+modelPicker.addEventListener('change', resetSharing);
+window.addEventListener('pageshow', resetSharing);
+document.addEventListener('input', event => {
+  if (event.target.matches('#urlInput, #transcriptInput, .chapter-cb')) resetSharing();
+});
+
+function takeConsent(model) {
+  if (model !== keylessModel) return {};
+  if (!sharing.checked) {
+    sharing.focus();
+    toast(t('confirmSharing'), 'error');
+    return null;
+  }
+  sharing.checked = false;
+  return { vireonix_consent: true };
+}
+
 // ─── Load Config ───
 async function loadConfig() {
   try {
@@ -1295,15 +1356,20 @@ async function loadConfig() {
     const data = await resp.json();
     const sel = document.getElementById('modelSelect');
     sel.innerHTML = '';
+    if (data.models[0]?.id === keylessModel) {
+      // The browser otherwise selects the first option automatically.
+      sel.add(new Option(t('chooseModel'), ''));
+    }
     data.models.forEach(m => {
       const opt = document.createElement('option');
       opt.value = m.id;
       if (m.id === '') opt.dataset.i18n = 'chooseModel';
       if (m.id === 'groq:openai/gpt-oss-20b') opt.dataset.i18n = 'groqShort';
       opt.textContent = opt.dataset.i18n ? t(opt.dataset.i18n) : m.name;
-      if (m.id === data.default_model) opt.selected = true;
+      if (m.id === data.default_model && m.id !== keylessModel) opt.selected = true;
       sel.appendChild(opt);
     });
+    resetSharing();
   } catch {
     document.getElementById('modelSelect').innerHTML = '<option value="google/gemini-2.0-flash-001">Gemini Flash</option>';
   }
@@ -1333,6 +1399,7 @@ fileInput.onchange = e => { if (e.target.files.length) selectFile(e.target.files
 
 function selectFile(file) {
   if (file.size > 100 * 1024 * 1024) return toast('File too large (max 100MB)', 'error');
+  resetSharing();
   uploadedFile = file;
   fileTranscript = null;
   fileStatus.style.display = '';
@@ -1445,13 +1512,21 @@ async function analyzeSelectedChapters() {
   const chapters = window._bookChapters;
   const model = document.getElementById('modelSelect').value;
   if (!model) return toast(t('chooseModel'), 'error');
+  const consent = takeConsent(model);
+  if (!consent) return;
+  const version = materialVersion;
   const btn = document.querySelector('#fileStatus .action-btn');
+  const originalLabel = btn?.textContent;
   if (btn) { btn.textContent = 'Analyzing...'; btn.disabled = true; }
 
   const statusEl = document.getElementById('fileStatus');
   const results = [];
 
   for (const cb of cbs) {
+    if (consent.vireonix_consent && materialVersion !== version) {
+      if (btn) { btn.textContent = originalLabel; btn.disabled = false; }
+      return toast(t('confirmSharing'), 'error');
+    }
     const idx = parseInt(cb.dataset.idx);
     const ch = chapters[idx];
     const label = cb.closest('label');
@@ -1461,7 +1536,7 @@ async function analyzeSelectedChapters() {
       const resp = await fetch('/api/analyze-chapter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: ch.text, model, source_type: 'book' }),
+        body: JSON.stringify({ text: ch.text, model, ...consent, source_type: 'book' }),
       });
       if (!resp.ok) { const err = await resp.json().catch(() => ({})); throw new Error(err.detail || 'Failed'); }
       const data = await resp.json();
@@ -1529,6 +1604,9 @@ async function analyze() {
   let text = document.getElementById('transcriptInput').value.trim();
   const model = document.getElementById('modelSelect').value;
   if (!model) return toast(t('chooseModel'), 'error');
+  const consent = takeConsent(model);
+  if (!consent) return;
+  const version = materialVersion;
 
   // If file uploaded — PDF or audio/video
   if (uploadedFile && !url && !text) {
@@ -1569,6 +1647,7 @@ async function analyze() {
     btn.disabled = false;
   }
 
+  if (consent.vireonix_consent && materialVersion !== version) return toast(t('confirmSharing'), 'error');
   if (!url && !text) return toast(t('pastePrompt'), 'error');
 
   const btn = document.getElementById('analyzeBtn');
@@ -1594,7 +1673,7 @@ async function analyze() {
     const resp = await fetch('/api/analyze-stream', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, text, model, source_type }),
+      body: JSON.stringify({ url, text, model, ...consent, source_type }),
     });
 
     const reader = resp.body.getReader();
@@ -1657,11 +1736,14 @@ async function analyze() {
 
           text = await showTranscriptReview(whisperResult.text);
 
+          if (consent.vireonix_consent && (!text || materialVersion !== version)) {
+            throw new Error(t('confirmSharing'));
+          }
           // Re-analyze with transcribed text
           const reResp = await fetch('/api/analyze-stream', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url: '', text, model }),
+            body: JSON.stringify({ url: '', text, model, ...consent }),
           });
           const reReader = reResp.body.getReader();
           let reBuf = '';
