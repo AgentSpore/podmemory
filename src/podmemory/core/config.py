@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     groq_api_key: str = os.environ.get("GROQ_API_KEY", "")
     llm_model: str = "nvidia/nemotron-3-nano-30b-a3b:free"
 
+    vireonix_enabled: bool = False
     groq_analysis_enabled: bool = False
     groq_analysis_key: str = Field(default="", repr=False, exclude=True)
 

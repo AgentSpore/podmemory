@@ -12,7 +12,8 @@ import httpx
 from loguru import logger
 
 from ..core.config import settings
-from . import groq_analysis
+from ..schemas.analysis import VIREONIX_CHOICE
+from . import groq_analysis, vireonix
 from .transcript import Transcript
 from .model_catalog import filter_allowed_models
 
@@ -245,6 +246,18 @@ Generate a comprehensive analysis with flashcards, vocabulary terms, and memorab
     return _TEXT_PROMPT, user_prompt
 
 
+async def _analyze_vireonix(transcript: Transcript, source_type: str) -> dict:
+    if not settings.vireonix_enabled:
+        raise ProviderAccessError("Vireonix is disabled.")
+    try:
+        content = await vireonix.analyze(transcript.text)
+    except vireonix.Unavailable as exc:
+        error = AnalysisError("Vireonix analysis failed")
+        error.public_message = exc.public_message
+        raise error from None
+    return _parse_llm_response(content, VIREONIX_CHOICE, transcript, source_type)
+
+
 async def _analyze_groq(transcript: Transcript, source_type: str) -> dict:
     if not settings.groq_analysis_available:
         raise ProviderAccessError("Groq analysis is unavailable.")
@@ -264,12 +277,14 @@ async def analyze_transcript(transcript: Transcript, model: str = "", source_typ
             "youtube_auto", "youtube_manual", "groq_whisper",
         ) or "groq_whisper" in transcript.source or "subtitles" in transcript.source else "text"
 
+    if model == VIREONIX_CHOICE:
+        return await _analyze_vireonix(transcript, source_type)
     if model == GROQ_CHOICE:
         return await _analyze_groq(transcript, source_type)
 
     used_model = model or settings.llm_model
-    if used_model == GROQ_CHOICE:
-        raise AnalysisError("Groq requires explicit selection.")
+    if used_model in {GROQ_CHOICE, VIREONIX_CHOICE}:
+        raise AnalysisError("Provider requires explicit selection.")
     if not await filter_allowed_models([used_model], settings.llm_model):
         raise AnalysisError("Model is not available.")
     if not settings.openrouter_api_key:

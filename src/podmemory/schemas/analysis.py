@@ -1,11 +1,20 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictBool, model_validator
+
+VIREONIX_CHOICE = "vireonix:auto"
 
 
 class AnalyzeRequest(BaseModel):
+    vireonix_consent: StrictBool = False
     url: str = ""
     text: str = ""
     model: str = ""
     source_type: str = ""  # "video", "article", "pdf" — auto-detected if empty
+
+    @model_validator(mode="after")
+    def check_consent(self):
+        if self.vireonix_consent != (self.model == VIREONIX_CHOICE):
+            raise ValueError("Vireonix requires explicit selection and consent.")
+        return self
 
 
 class Flashcard(BaseModel):

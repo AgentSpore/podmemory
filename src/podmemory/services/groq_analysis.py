@@ -1,9 +1,8 @@
 """One explicit request for a short text. Never retry with another provider."""
 
-import json
-
 import httpx
-from pydantic import BaseModel, ConfigDict
+
+from ..schemas.short_summary import ShortSummary, validate_summary
 
 _ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 _PROMPT = (
@@ -23,28 +22,12 @@ class TooLongError(GroqError):
     )
 
 
-class _Record(BaseModel):
-    model_config = ConfigDict(strict=True, extra="forbid", str_strip_whitespace=True)
-
-
-class _Card(_Record):
-    q: str
-    a: str
-
-
-class _Summary(_Record):
-    title: str
-    tldr: str
-    key_insights: list[str]
-    flashcards: list[_Card]
-
-
 _FORMAT = {
     "type": "json_schema",
     "json_schema": {
         "name": "podmemory",
         "strict": True,
-        "schema": _Summary.model_json_schema(),
+        "schema": ShortSummary.model_json_schema(),
     },
 }
 
@@ -56,16 +39,7 @@ def _validate(response: httpx.Response) -> str:
     content = choice["message"]["content"]
     if choice.get("finish_reason", "stop") != "stop" or not isinstance(content, str):
         raise GroqError
-    summary = _Summary.model_validate(json.loads(content))
-    if not (
-        summary.title and summary.tldr and summary.key_insights and summary.flashcards
-    ):
-        raise GroqError
-    if not all(summary.key_insights) or not all(
-        c.q and c.a for c in summary.flashcards
-    ):
-        raise GroqError
-    return summary.model_dump_json()
+    return validate_summary(content)
 
 
 async def analyze(text: str, api_key: str) -> str:
