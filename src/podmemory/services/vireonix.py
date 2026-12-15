@@ -19,7 +19,9 @@ _PROMPT = (
     '{"title":"...", "tldr":"...", "key_insights":["..."], "flashcards":[{"q":"...", "a":"..."}]}.'
     " Required keys: title, tldr, key_insights, flashcards. Limit the summary to two sentences "
     "and the insights to three points. Cover the beginning, middle and end with one card each. "
-    "Keep all responses under 250 words."
+    "Keep all responses under 250 words. Verify each claim against the source. "
+    "Keep each measurement with its original subject and units. Distinguish baselines "
+    "from improvements and future goals. Omit uncertain figures instead of guessing."
 )
 
 
