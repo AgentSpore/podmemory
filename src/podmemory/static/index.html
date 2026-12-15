@@ -1400,6 +1400,7 @@ fileInput.onchange = e => { if (e.target.files.length) selectFile(e.target.files
 function selectFile(file) {
   if (file.size > 100 * 1024 * 1024) return toast('File too large (max 100MB)', 'error');
   resetSharing();
+  window._bookChapters = null;
   uploadedFile = file;
   fileTranscript = null;
   fileStatus.style.display = '';
@@ -1409,7 +1410,17 @@ function selectFile(file) {
 
 async function transcribeFile() {
   if (!uploadedFile) return null;
-  if (fileTranscript) return fileTranscript;
+  const file = uploadedFile;
+  const version = materialVersion;
+  async function review(text) {
+    if (uploadedFile !== file || version !== materialVersion) return null;
+    fileTranscript = null;
+    const approved = await showTranscriptReview(text);
+    if (uploadedFile !== file || version !== materialVersion || !approved) return null;
+    fileTranscript = { file, text: approved };
+    return approved;
+  }
+  if (fileTranscript?.file === file) return review(fileTranscript.text);
 
   const progress = document.getElementById('whisperProgress');
   const bar = document.getElementById('whisperBar');
@@ -1427,9 +1438,9 @@ async function transcribeFile() {
       const data = await resp.json();
       bar.style.width = '100%';
       statusTxt.textContent = 'Transcribed via Groq Whisper';
-      fileTranscript = data.text;
+      if (uploadedFile !== file || version !== materialVersion) return null;
       fileStatusText.textContent = uploadedFile.name + ' — ' + data.text.length + ' chars (Groq)';
-      return showTranscriptReview(data.text);
+      return review(data.text);
     }
     // 503 = Groq unavailable/rate limit — fall through to Whisper.js
     statusTxt.textContent = 'Groq unavailable, switching to browser transcription...';
@@ -1451,7 +1462,7 @@ async function transcribeFile() {
     bar.style.width = '30%';
     statusTxt.textContent = 'Decoding audio...';
 
-    const arrayBuf = await uploadedFile.arrayBuffer();
+    const arrayBuf = await file.arrayBuffer();
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
     const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
     const audioData = audioBuf.getChannelData(0);
@@ -1468,9 +1479,9 @@ async function transcribeFile() {
 
     bar.style.width = '100%';
     statusTxt.textContent = 'Transcription complete (browser)';
-    fileTranscript = result.text;
+    if (uploadedFile !== file || version !== materialVersion) return null;
     fileStatusText.textContent = uploadedFile.name + ' — ' + result.text.length + ' chars (local)';
-    return showTranscriptReview(result.text);
+    return review(result.text);
   } catch (e) {
     statusTxt.textContent = 'Error: ' + e.message;
     throw e;
@@ -1510,6 +1521,7 @@ async function analyzeSelectedChapters() {
   const cbs = document.querySelectorAll('.chapter-cb:checked');
   if (!cbs.length) return toast('Select at least one chapter', 'error');
   const chapters = window._bookChapters;
+  if (!chapters) return;
   const model = document.getElementById('modelSelect').value;
   if (!model) return toast(t('chooseModel'), 'error');
   const consent = takeConsent(model);
@@ -1623,6 +1635,7 @@ async function analyze() {
         const extractResp = await fetch(endpoint, { method: 'POST', body: form });
         if (!extractResp.ok) { const err = await extractResp.json().catch(() => ({})); throw new Error(err.detail || 'Extraction failed'); }
         const extractData = await extractResp.json();
+        if (version !== materialVersion) throw new Error(t('confirmSharing'));
 
         if (extractData.chapters?.length > 1) {
           // Book with chapters — let user choose

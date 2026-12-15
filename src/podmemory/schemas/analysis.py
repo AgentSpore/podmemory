@@ -11,7 +11,7 @@ class AnalyzeRequest(BaseModel):
     source_type: str = ""  # "video", "article", "pdf" — auto-detected if empty
 
     @model_validator(mode="after")
-    def check_consent(self):
+    def check_consent(self) -> "AnalyzeRequest":
         if self.vireonix_consent != (self.model == VIREONIX_CHOICE):
             raise ValueError("Vireonix requires explicit selection and consent.")
         return self

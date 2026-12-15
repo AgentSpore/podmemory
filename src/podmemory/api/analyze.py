@@ -121,10 +121,8 @@ class _TemporaryAudioResponse(FileResponse):
             _release_temp_audio(self.audio_id)
 
 
-@router.get("/config")
-async def get_config():
-    groq = settings.groq_analysis_available
-    extra = groq or settings.vireonix_enabled
+async def _router_models(extra: bool) -> tuple[list[dict], str]:
+    """Keep operator defaults separate from providers that require explicit selection."""
     reserved = {GROQ_CHOICE, VIREONIX_CHOICE}
     models = []
     if not extra or settings.openrouter_api_key:
@@ -135,6 +133,14 @@ async def get_config():
         default = models[0]["id"]
     if not models and default and settings.openrouter_api_key:
         models.append({"id": default, "name": f"OpenRouter · {default}"})
+    return models, default
+
+
+@router.get("/config")
+async def get_config():
+    groq = settings.groq_analysis_available
+    extra = groq or settings.vireonix_enabled
+    models, default = await _router_models(extra)
     if extra and not models:
         # Browsers select the first option even without a selected attribute.
         default = ""
