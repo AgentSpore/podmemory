@@ -4,6 +4,7 @@ import json
 import httpx
 import pytest
 from podmemory.core.config import settings
+from podmemory.services import vireonix
 
 CHOICE = "vireonix:auto"
 BODY = dict(model=CHOICE, text="Публичный материал", vireonix_consent=True)
@@ -17,6 +18,7 @@ RESULT = dict(
 
 @pytest.fixture
 def pilot(monkeypatch):
+    monkeypatch.setattr(vireonix, "budget", vireonix.Budget())
     monkeypatch.setattr(settings, "vireonix_enabled", True)
     monkeypatch.setattr(settings, "openrouter_api_key", "")
     calls = []
@@ -85,6 +87,6 @@ def test_no_fallback(client, pilot, monkeypatch, status):
 
 
 def test_no_truncation(client, pilot):
-    response = client.post("/api/analyze", json=BODY | dict(text="Я" * 16001))
+    response = client.post("/api/analyze", json=BODY | dict(text="Я" * 32001))
     assert response.status_code == 502 and "shorter" in response.text
     assert not pilot
