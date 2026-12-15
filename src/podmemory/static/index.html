@@ -265,6 +265,19 @@ header {
   margin: 20px 0;
 }
 
+#vireonixNotice {
+  margin-bottom: 20px;
+  padding: 14px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+#vireonixNotice a { color: inherit; text-decoration: underline; }
+#vireonixNotice label { display: flex; gap: 10px; padding-top: 12px; cursor: pointer; }
+#vireonixConsent { flex: 0 0 20px; height: 20px; margin-top: 2px; }
+
 .model-select {
   flex: 1;
   min-width: 0;
@@ -1002,13 +1015,14 @@ nav {
     </label>
     <div id="fileStatus" style="display:none;margin-top:8px;padding:10px 14px;background:var(--surface2);border:1.5px solid var(--border-light)">
       <p id="fileStatusText" style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text)"></p>
+      <div id="chapterPicker"></div>
       <div id="whisperProgress" style="display:none;margin-top:8px">
         <div style="height:4px;background:var(--border-light);overflow:hidden"><div id="whisperBar" style="height:100%;background:var(--accent);width:0%;transition:width 0.3s"></div></div>
         <p id="whisperStatusText" style="font-family:var(--font-mono);font-size:0.65rem;color:var(--text3);margin-top:4px"></p>
       </div>
     </div>
 
-    <textarea id="transcriptInput" hidden></textarea>
+
 
     <div id="reviewBlock" style="display:none;margin-top:12px">
       <label class="field-label" data-i18n="reviewLabel">Review transcript (edit if needed)</label>
@@ -1022,6 +1036,15 @@ nav {
     <div class="model-row">
       <span class="field-label" style="margin:0" data-i18n="modelLabel">Model</span>
       <select class="model-select" id="modelSelect"><option>Loading...</option></select>
+    </div>
+
+    <div id="vireonixNotice" hidden>
+      <p id="vireonixPolicy" data-i18n="publicOnly"></p>
+      <a href="https://vireonix.ai/privacy" target="_blank" rel="noopener noreferrer" data-i18n="privacyLink"></a>
+      <label>
+        <input type="checkbox" id="vireonixConsent" autocomplete="off" aria-describedby="vireonixPolicy">
+        <span data-i18n="sendToVireonix"></span>
+      </label>
     </div>
 
     <button class="analyze-btn" id="analyzeBtn">
@@ -1121,6 +1144,11 @@ const I18N = {
     dropText: 'Drop file here or <span style="color:var(--accent);font-weight:700;text-decoration:underline">browse</span>',
     dropFormats: 'PDF, MP3, MP4, WAV, WebM — articles, books, audio, video',
     orPaste: 'or paste text',
+    publicOnly: 'Public materials only. Vireonix may store your text and its responses and use them to train AI models.',
+    privacyLink: 'Vireonix privacy policy',
+    sendToVireonix: 'I agree to send this material to Vireonix for this analysis.',
+    confirmSharing: 'Confirm sharing with Vireonix first.',
+    chooseModel: 'Choose a model', groqShort: 'Groq · GPT-OSS 20B (short texts)',
     modelLabel: 'Model',
     analyzeBtn: 'Analyze \u2192',
     analyzing: 'Extracting knowledge...',
@@ -1157,6 +1185,11 @@ const I18N = {
     dropText: '\u041f\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u0444\u0430\u0439\u043b \u0438\u043b\u0438 <span style="color:var(--accent);font-weight:700;text-decoration:underline">\u0432\u044b\u0431\u0435\u0440\u0438\u0442\u0435</span>',
     dropFormats: 'MP3, MP4, WAV, WebM, M4A, OGG \u2014 \u0442\u0440\u0430\u043d\u0441\u043a\u0440\u0438\u0431\u0430\u0446\u0438\u044f \u043f\u0440\u044f\u043c\u043e \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435',
     orPaste: '\u0438\u043b\u0438 \u0432\u0441\u0442\u0430\u0432\u044c\u0442\u0435 \u0442\u0440\u0430\u043d\u0441\u043a\u0440\u0438\u043f\u0442',
+    publicOnly: 'Только общедоступные материалы. Vireonix может хранить ваш текст и ответы и использовать их для обучения моделей.',
+    privacyLink: 'Политика конфиденциальности Vireonix',
+    sendToVireonix: 'Разрешаю отправить этот материал в Vireonix для текущего разбора.',
+    confirmSharing: 'Подтвердите отправку в Vireonix.',
+    chooseModel: 'Выберите модель', groqShort: 'Groq · GPT-OSS 20B (короткий текст)',
     modelLabel: '\u041c\u043e\u0434\u0435\u043b\u044c',
     analyzeBtn: '\u0410\u043d\u0430\u043b\u0438\u0437\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u2192',
     analyzing: '\u0418\u0437\u0432\u043b\u0435\u043a\u0430\u0435\u043c \u0437\u043d\u0430\u043d\u0438\u044f...',
@@ -1193,6 +1226,11 @@ const I18N = {
     dropText: '\u62d6\u653e\u6587\u4ef6\u6216 <span style="color:var(--accent);font-weight:700;text-decoration:underline">\u6d4f\u89c8</span>',
     dropFormats: 'MP3, MP4, WAV, WebM, M4A, OGG \u2014 \u5728\u6d4f\u89c8\u5668\u4e2d\u81ea\u52a8\u8f6c\u5f55',
     orPaste: '\u6216\u7c98\u8d34\u6587\u5b57\u7a3f',
+    publicOnly: '仅限公开资料。Vireonix 可能会保存您的文本和回复，并将其用于训练人工智能模型。',
+    privacyLink: 'Vireonix 隐私政策',
+    sendToVireonix: '我同意将此材料发送给 Vireonix 进行本次分析。',
+    confirmSharing: '请先确认发送至 Vireonix。',
+    chooseModel: '请选择模型', groqShort: 'Groq · GPT-OSS 20B（短文本）',
     modelLabel: '\u6a21\u578b',
     analyzeBtn: '\u5206\u6790 \u2192',
     analyzing: '\u6b63\u5728\u63d0\u53d6\u77e5\u8bc6...',
@@ -1285,6 +1323,33 @@ function switchTab(tab) {
   if (tab === 'quiz') initQuiz();
 }
 
+const keylessModel = 'vireonix:auto';
+const modelPicker = document.getElementById('modelSelect');
+const sharing = document.getElementById('vireonixConsent');
+let materialVersion = 0;
+
+function resetSharing() {
+  materialVersion++;
+  sharing.checked = false;
+  document.getElementById('vireonixNotice').hidden = modelPicker.value !== keylessModel;
+}
+modelPicker.addEventListener('change', resetSharing);
+window.addEventListener('pageshow', resetSharing);
+document.addEventListener('input', event => {
+  if (event.target.matches('#urlInput, .chapter-cb')) resetSharing();
+});
+
+function takeConsent(model) {
+  if (model !== keylessModel) return {};
+  if (!sharing.checked) {
+    sharing.focus();
+    toast(t('confirmSharing'), 'error');
+    return null;
+  }
+  sharing.checked = false;
+  return { vireonix_consent: true };
+}
+
 // ─── Load Config ───
 async function loadConfig() {
   try {
@@ -1292,13 +1357,20 @@ async function loadConfig() {
     const data = await resp.json();
     const sel = document.getElementById('modelSelect');
     sel.innerHTML = '';
+    if (data.models[0]?.id === keylessModel) {
+      // The browser otherwise selects the first option automatically.
+      sel.add(new Option(t('chooseModel'), ''));
+    }
     data.models.forEach(m => {
       const opt = document.createElement('option');
       opt.value = m.id;
-      opt.textContent = m.name;
-      if (m.id === data.default_model) opt.selected = true;
+      if (m.id === '') opt.dataset.i18n = 'chooseModel';
+      if (m.id === 'groq:openai/gpt-oss-20b') opt.dataset.i18n = 'groqShort';
+      opt.textContent = opt.dataset.i18n ? t(opt.dataset.i18n) : m.name;
+      if (m.id === data.default_model && m.id !== keylessModel) opt.selected = true;
       sel.appendChild(opt);
     });
+    resetSharing();
   } catch {
     document.getElementById('modelSelect').innerHTML = '<option value="google/gemini-2.0-flash-001">Gemini Flash</option>';
   }
@@ -1328,6 +1400,10 @@ fileInput.onchange = e => { if (e.target.files.length) selectFile(e.target.files
 
 function selectFile(file) {
   if (file.size > 100 * 1024 * 1024) return toast('File too large (max 100MB)', 'error');
+  resetSharing();
+  window._bookChapters = null;
+  document.getElementById('chapterPicker').innerHTML = '';
+  document.getElementById('urlInput').value = '';
   uploadedFile = file;
   fileTranscript = null;
   fileStatus.style.display = '';
@@ -1337,7 +1413,17 @@ function selectFile(file) {
 
 async function transcribeFile() {
   if (!uploadedFile) return null;
-  if (fileTranscript) return fileTranscript;
+  const file = uploadedFile;
+  const version = materialVersion;
+  async function review(text) {
+    if (uploadedFile !== file || version !== materialVersion) return null;
+    fileTranscript = null;
+    const approved = await showTranscriptReview(text);
+    if (uploadedFile !== file || version !== materialVersion || !approved) return null;
+    fileTranscript = { file, text: approved };
+    return approved;
+  }
+  if (fileTranscript?.file === file) return review(fileTranscript.text);
 
   const progress = document.getElementById('whisperProgress');
   const bar = document.getElementById('whisperBar');
@@ -1355,9 +1441,9 @@ async function transcribeFile() {
       const data = await resp.json();
       bar.style.width = '100%';
       statusTxt.textContent = 'Transcribed via Groq Whisper';
-      fileTranscript = data.text;
+      if (uploadedFile !== file || version !== materialVersion) return null;
       fileStatusText.textContent = uploadedFile.name + ' — ' + data.text.length + ' chars (Groq)';
-      return showTranscriptReview(data.text);
+      return review(data.text);
     }
     // 503 = Groq unavailable/rate limit — fall through to Whisper.js
     statusTxt.textContent = 'Groq unavailable, switching to browser transcription...';
@@ -1379,7 +1465,7 @@ async function transcribeFile() {
     bar.style.width = '30%';
     statusTxt.textContent = 'Decoding audio...';
 
-    const arrayBuf = await uploadedFile.arrayBuffer();
+    const arrayBuf = await file.arrayBuffer();
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
     const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
     const audioData = audioBuf.getChannelData(0);
@@ -1396,9 +1482,9 @@ async function transcribeFile() {
 
     bar.style.width = '100%';
     statusTxt.textContent = 'Transcription complete (browser)';
-    fileTranscript = result.text;
+    if (uploadedFile !== file || version !== materialVersion) return null;
     fileStatusText.textContent = uploadedFile.name + ' — ' + result.text.length + ' chars (local)';
-    return showTranscriptReview(result.text);
+    return review(result.text);
   } catch (e) {
     statusTxt.textContent = 'Error: ' + e.message;
     throw e;
@@ -1407,7 +1493,7 @@ async function transcribeFile() {
 
 // ─── Transcript Review ───
 function showChapterPicker(chapters) {
-  const container = document.getElementById('fileStatus');
+  const container = document.getElementById('chapterPicker');
   let html = '<div style="margin-top:10px;max-height:300px;overflow-y:auto">';
   chapters.forEach((ch, i) => {
     const words = ch.word_count || ch.text?.split(' ').length || 0;
@@ -1419,7 +1505,7 @@ function showChapterPicker(chapters) {
   });
   html += '</div>';
   html += `<button class="action-btn primary" style="margin-top:10px;width:100%" onclick="analyzeSelectedChapters()">Analyze selected chapters →</button>`;
-  container.innerHTML += html;
+  container.innerHTML = html;
   container.style.display = '';
 }
 
@@ -1427,25 +1513,31 @@ async function analyzeFullBook() {
   const chapters = window._bookChapters;
   if (!chapters) return;
   const allText = chapters.map(c => c.text).join('\n\n');
-  document.getElementById('transcriptInput').value = allText;
-  uploadedFile = null;
-  window._bookChapters = null;
-  document.getElementById('fileStatus').style.display = 'none';
-  document.getElementById('analyzeBtn').click();
+  return analyze(allText);
 }
 
 async function analyzeSelectedChapters() {
-  const cbs = document.querySelectorAll('.chapter-cb:checked');
+  const picker = document.getElementById('chapterPicker');
+  const cbs = picker.querySelectorAll('.chapter-cb:checked');
   if (!cbs.length) return toast('Select at least one chapter', 'error');
   const chapters = window._bookChapters;
+  if (!chapters) return;
   const model = document.getElementById('modelSelect').value;
-  const btn = document.querySelector('#fileStatus .action-btn');
+  if (!model) return toast(t('chooseModel'), 'error');
+  const consent = takeConsent(model);
+  if (!consent) return;
+  const version = materialVersion;
+  const btn = document.querySelector('#chapterPicker .action-btn');
+  const originalLabel = btn?.textContent;
   if (btn) { btn.textContent = 'Analyzing...'; btn.disabled = true; }
 
-  const statusEl = document.getElementById('fileStatus');
   const results = [];
 
   for (const cb of cbs) {
+    if (materialVersion !== version || chapters !== window._bookChapters) {
+      if (btn) { btn.textContent = originalLabel; btn.disabled = false; }
+      return toast(t('confirmSharing'), 'error');
+    }
     const idx = parseInt(cb.dataset.idx);
     const ch = chapters[idx];
     const label = cb.closest('label');
@@ -1455,7 +1547,7 @@ async function analyzeSelectedChapters() {
       const resp = await fetch('/api/analyze-chapter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: ch.text, model, source_type: 'book' }),
+        body: JSON.stringify({ text: ch.text, model, ...consent, source_type: 'book' }),
       });
       if (!resp.ok) { const err = await resp.json().catch(() => ({})); throw new Error(err.detail || 'Failed'); }
       const data = await resp.json();
@@ -1468,6 +1560,8 @@ async function analyzeSelectedChapters() {
     }
   }
 
+  if (btn) { btn.textContent = originalLabel; btn.disabled = false; }
+  if (materialVersion !== version || chapters !== window._bookChapters) return;
   if (!results.length) return toast('All chapters failed', 'error');
 
   // Merge results into one analysis
@@ -1493,7 +1587,6 @@ async function analyzeSelectedChapters() {
   currentAnalysis.analyzed_at = new Date().toISOString();
   renderResults(merged);
   toast(`Analyzed ${results.length} chapters: ${merged.flashcards.length} flashcards`, 'success');
-  window._bookChapters = null;
 }
 
 function showTranscriptReview(text) {
@@ -1516,12 +1609,22 @@ function showTranscriptReview(text) {
 }
 
 // ─── Analyze ───
-document.getElementById('analyzeBtn').onclick = analyze;
+document.getElementById('analyzeBtn').onclick = () => analyze();
 
-async function analyze() {
-  const url = document.getElementById('urlInput').value.trim();
-  let text = document.getElementById('transcriptInput').value.trim();
+async function analyze(bookText = '') {
+  const url = bookText ? '' : document.getElementById('urlInput').value.trim();
+  let text = bookText.trim();
   const model = document.getElementById('modelSelect').value;
+  if (!model) return toast(t('chooseModel'), 'error');
+  const consent = takeConsent(model);
+  if (!consent) return;
+  const version = materialVersion;
+  if (url || bookText) {
+    window._bookChapters = null;
+    document.getElementById('chapterPicker').innerHTML = '';
+    uploadedFile = null;
+    fileTranscript = null;
+  }
 
   // If file uploaded — PDF or audio/video
   if (uploadedFile && !url && !text) {
@@ -1538,6 +1641,7 @@ async function analyze() {
         const extractResp = await fetch(endpoint, { method: 'POST', body: form });
         if (!extractResp.ok) { const err = await extractResp.json().catch(() => ({})); throw new Error(err.detail || 'Extraction failed'); }
         const extractData = await extractResp.json();
+        if (version !== materialVersion) throw new Error(t('confirmSharing'));
 
         if (extractData.chapters?.length > 1) {
           // Book with chapters — let user choose
@@ -1562,6 +1666,7 @@ async function analyze() {
     btn.disabled = false;
   }
 
+  if (consent.vireonix_consent && materialVersion !== version) return toast(t('confirmSharing'), 'error');
   if (!url && !text) return toast(t('pastePrompt'), 'error');
 
   const btn = document.getElementById('analyzeBtn');
@@ -1587,7 +1692,7 @@ async function analyze() {
     const resp = await fetch('/api/analyze-stream', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, text, model, source_type }),
+      body: JSON.stringify({ url, text, model, ...consent, source_type }),
     });
 
     const reader = resp.body.getReader();
@@ -1650,11 +1755,14 @@ async function analyze() {
 
           text = await showTranscriptReview(whisperResult.text);
 
+          if (consent.vireonix_consent && (!text || materialVersion !== version)) {
+            throw new Error(t('confirmSharing'));
+          }
           // Re-analyze with transcribed text
           const reResp = await fetch('/api/analyze-stream', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url: '', text, model }),
+            body: JSON.stringify({ url: '', text, model, ...consent }),
           });
           const reReader = reResp.body.getReader();
           let reBuf = '';

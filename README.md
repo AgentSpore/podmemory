@@ -1,6 +1,6 @@
 # PodMemory
 
-Status: restoration candidate, 2026-10-19, based on `c8444f6`; ARM64 container execution checked locally; public availability, AMD64 and live providers remain unverified. Owner: AgentSpore maintainers. Review by: 2026-11-19.
+Status: release candidate for opt-in analysis, 2026-12-15. Owner: AgentSpore maintainers. Public deployment and long-term provider availability remain unverified.
 
 PodMemory turns educational videos, audio, articles and books into summaries and flashcards. Save an analysis in your browser, review its cards with spaced repetition, or export it to Anki. No account is required. AI analysis and server transcription use external providers; browser storage does not make those operations private or offline.
 
@@ -14,11 +14,11 @@ PodMemory turns educational videos, audio, articles and books into summaries and
 | Save, quiz, JSON backup | Browser localStorage and local files | Personal library and review schedule | Synchronize across devices or survive cleared browser storage |
 | Anki export | Server generates an `.apkg` response | Downloadable deck | Require a paid subscription in this source version |
 
-The backend sends transcript or extracted text to OpenRouter for analysis. Groq receives audio during server transcription. Browser Whisper downloads model files from third-party hosts. Provider terms and availability apply. Temporary media and in-memory caches exist on the server; do not interpret this as a guarantee of immediate deletion.
+The backend sends the transcript or extracted text to the selected analysis provider. OpenRouter is the default when configured. Groq receives audio during server transcription. Browser Whisper downloads model files from third-party hosts. Provider terms and availability apply. Temporary media and in-memory caches exist on the server; do not interpret this as a guarantee of immediate deletion.
 
 ## Try the workflow
 
-1. Paste a supported video/article URL, paste text, or choose a file.
+1. Paste a supported video or article URL or choose a file. Select an available model. For Vireonix, read the sharing notice and consent only if the material is public and you have permission to share it.
 2. Follow the progress messages and review an editable transcript when offered.
 3. Read the summary and flashcards, then save the analysis to Library.
 4. Open Quiz to review due cards; flip a card and rate its difficulty.
@@ -36,7 +36,19 @@ The FastAPI backend serves a single HTML/JavaScript PWA. API routes live in `src
 
 ## Model selection
 
-Client-selected models must match `PM_LLM_MODEL` or appear in the current free text-model catalog returned by `/api/config`. An omitted or empty `model` uses `PM_LLM_MODEL`. If refreshing the catalog fails, stale entries do not authorize a selection; unavailable or empty catalogs retry after five seconds. The same policy applies to fallback attempts: the server preserves their order but skips models outside the fresh catalog unless explicitly configured as `PM_LLM_MODEL`.
+For OpenRouter, client-selected models must match `PM_LLM_MODEL` or appear in the current free text-model catalog returned by `/api/config`. An omitted or empty `model` uses `PM_LLM_MODEL`. If refreshing the catalog fails, stale entries do not authorize a selection; unavailable or empty catalogs retry after five seconds. The same policy applies to fallback attempts: the server preserves their order but skips models outside the fresh catalog unless explicitly configured as `PM_LLM_MODEL`.
+
+### Keyless pilot for public materials
+
+To run the pilot locally without a provider key, start a single worker from the repository root.
+
+```bash
+PM_VIREONIX_ENABLED=true uv run --locked --no-dev uvicorn podmemory.main:app --host 127.0.0.1 --port 8000
+```
+
+Open the app, select **Vireonix Auto**, and confirm sharing for each analysis or selected chapter batch. [Vireonix](https://vireonix.ai/privacy) may retain inputs and outputs and use them for training. Do not send private recordings, personal data or confidential material. The HTTP API requires both `model="vireonix:auto"` and the JSON boolean `vireonix_consent=true`. No other analysis provider receives the material if Vireonix fails.
+
+The pilot rejects text over 64,000 UTF-8 bytes before sending it. The limit applies per chapter for books. One worker admits two concurrent requests and 60 attempts per rolling hour. A provider 429 pauses requests for 60 to 3,600 seconds. These counters reset on restart. Multiple workers or services sharing an IP need coordinated limits because [provider quotas](https://vireonix.ai/terms) apply to the IP. Disable the flag and restart to remove this option.
 
 ## Development
 
@@ -46,8 +58,7 @@ Python 3.13 matches the container runtime. System `ffmpeg` is needed for audio e
 # Install dependencies
 uv sync --locked --extra dev
 
-# Set API key
-# Provide keys locally through your approved secret-management mechanism.
+# For keyed providers, use your approved secret-management mechanism.
 
 # Run
 uv run --locked --no-dev uvicorn podmemory.main:app --host 127.0.0.1 --port 8000
@@ -57,10 +68,12 @@ uv run --locked --no-dev uvicorn podmemory.main:app --host 127.0.0.1 --port 8000
 Provider variable names:
 
 - `GROQ_API_KEY` or `PM_GROQ_API_KEY`: needed for server audio transcription.
-- `OPENROUTER_API_KEY`: needed for AI analysis.
+- `OPENROUTER_API_KEY` enables OpenRouter analysis.
+- `PM_VIREONIX_ENABLED=true` enables the optional keyless pilot described above.
+- `PM_GROQ_ANALYSIS_ENABLED=true` and a separate `PM_GROQ_ANALYSIS_KEY` enable explicit selection of Groq GPT-OSS 20B for texts up to 5,500 UTF-8 bytes. The transcription key does not enable this option.
 - `PM_LLM_MODEL`: optional model selection.
 
-The application starts without provider keys. With an existing JSON backup, you can use Library import, Quiz and export without AI providers; creating a new analysis still requires OpenRouter. Server audio transcription returns `503 GROQ_UNAVAILABLE` when Groq is not configured, before creating a temporary audio file or an HTTP client. Browser Whisper may download external model files, so it is not an offline guarantee.
+The application starts without provider keys. With an existing JSON backup, you can use Library import, Quiz and export without AI providers; new analyses require an enabled provider. Server audio transcription returns `503 GROQ_UNAVAILABLE` when Groq is not configured, before creating a temporary audio file or an HTTP client. Browser Whisper may download external model files, so it is not an offline guarantee.
 
 Never put actual keys into source, command examples, screenshots or issue reports. Importing the application creates its settings, so tests must run with an isolated environment and synthetic values, not inherited production credentials.
 

@@ -12,8 +12,12 @@ import httpx
 from loguru import logger
 
 from ..core.config import settings
+from ..schemas.analysis import VIREONIX_CHOICE
+from . import groq_analysis, vireonix
 from .transcript import Transcript
 from .model_catalog import filter_allowed_models
+
+GROQ_CHOICE = "groq:openai/gpt-oss-20b"
 
 _VIDEO_PROMPT = """You are PodMemory — an expert knowledge extraction AI.
 Your job: take a video transcript and extract maximum learning value from it.
@@ -82,7 +86,13 @@ _CACHE_TTL = 3600
 
 
 class AnalysisError(Exception):
-    pass
+    public_message = "Analysis failed. Try a different model."
+
+
+class ProviderAccessError(AnalysisError):
+    """All configured models share the same provider credentials."""
+
+    public_message = "Analysis is temporarily unavailable. Please try again later."
 
 
 def _cache_key(text: str, model: str) -> str:
@@ -150,6 +160,8 @@ async def _call_llm(model: str, messages: list[dict]) -> str:
             },
         )
 
+        if resp.status_code == 401:
+            raise ProviderAccessError("Analysis provider rejected authorization (401).")
         if resp.status_code != 200:
             err = resp.json().get("error", {}).get("message", resp.text[:200])
             raise AnalysisError(f"LLM error ({resp.status_code}): {err}")
@@ -158,10 +170,10 @@ async def _call_llm(model: str, messages: list[dict]) -> str:
 
 
 def _parse_llm_response(content: str, model: str, transcript: Transcript, source_type: str) -> dict:
-    content = re.sub(r"```json?\s*", "", content)
-    content = re.sub(r"```", "", content)
-    content = content.strip()
-
+    # Strip only outer Markdown fences. Code examples inside JSON are study material.
+    fenced = re.fullmatch(r"\s*```(?:json)?\s*(.*?)\s*```\s*", content, re.DOTALL | re.IGNORECASE)
+    if fenced:
+        content = fenced.group(1)
     result = json.loads(content)
 
     for field in ["title", "tldr", "key_insights", "flashcards"]:
@@ -234,20 +246,51 @@ Generate a comprehensive analysis with flashcards, vocabulary terms, and memorab
     return _TEXT_PROMPT, user_prompt
 
 
+async def _analyze_vireonix(transcript: Transcript, source_type: str) -> dict:
+    if not settings.vireonix_enabled:
+        raise ProviderAccessError("Vireonix is disabled.")
+    try:
+        content = await vireonix.analyze(transcript.text)
+    except vireonix.Unavailable as exc:
+        error = AnalysisError("Vireonix analysis failed")
+        error.public_message = exc.public_message
+        raise error from None
+    return _parse_llm_response(content, VIREONIX_CHOICE, transcript, source_type)
+
+
+async def _analyze_groq(transcript: Transcript, source_type: str) -> dict:
+    if not settings.groq_analysis_available:
+        raise ProviderAccessError("Groq analysis is unavailable.")
+    try:
+        content = await groq_analysis.analyze(transcript.text, settings.groq_analysis_key.strip())
+    except groq_analysis.GroqError as exc:
+        error = AnalysisError("Groq analysis failed")
+        error.public_message = exc.public_message
+        raise error from None
+    return _parse_llm_response(content, GROQ_CHOICE, transcript, source_type)
+
+
 async def analyze_transcript(transcript: Transcript, model: str = "", source_type: str = "") -> dict:
     """Analyze content. source_type: 'video' (default), 'article', 'pdf', 'text'."""
-    used_model = model or settings.llm_model
-    if not await filter_allowed_models([used_model], settings.llm_model):
-        raise AnalysisError("Model is not available.")
-    if not settings.openrouter_api_key:
-        raise AnalysisError(
-            "No API key configured. Set PM_OPENROUTER_API_KEY or OPENROUTER_API_KEY."
-        )
-
     if not source_type:
         source_type = "video" if transcript.source in (
             "youtube_auto", "youtube_manual", "groq_whisper",
         ) or "groq_whisper" in transcript.source or "subtitles" in transcript.source else "text"
+
+    if model == VIREONIX_CHOICE:
+        return await _analyze_vireonix(transcript, source_type)
+    if model == GROQ_CHOICE:
+        return await _analyze_groq(transcript, source_type)
+
+    used_model = model or settings.llm_model
+    if used_model in {GROQ_CHOICE, VIREONIX_CHOICE}:
+        raise AnalysisError("Provider requires explicit selection.")
+    if not await filter_allowed_models([used_model], settings.llm_model):
+        raise AnalysisError("Model is not available.")
+    if not settings.openrouter_api_key:
+        raise ProviderAccessError(
+            "No API key configured. Set PM_OPENROUTER_API_KEY or OPENROUTER_API_KEY."
+        )
 
     ck = _cache_key(transcript.text, used_model)
     cached = _cache_get(ck)
@@ -291,6 +334,8 @@ async def _analyze_with_models(
 
             return result
 
+        except ProviderAccessError:
+            raise
         except (AnalysisError, json.JSONDecodeError, httpx.TimeoutException, Exception) as e:
             if isinstance(e, AnalysisError):
                 last_error = e

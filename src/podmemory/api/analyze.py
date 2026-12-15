@@ -9,15 +9,15 @@ from dataclasses import dataclass
 from typing import AsyncGenerator
 
 import genanki
-from fastapi import APIRouter, HTTPException, Request, UploadFile, File
+from fastapi import APIRouter, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse, Response
 from loguru import logger
 from sse_starlette.sse import EventSourceResponse
 from starlette.types import Receive, Scope, Send
 
 from ..core.config import settings
-from ..schemas.analysis import AnalyzeRequest, AnalysisResponse, AnkiExportRequest
-from ..services.analyzer import analyze_transcript, AnalysisError
+from ..schemas.analysis import VIREONIX_CHOICE, AnalyzeRequest, AnalysisResponse, AnkiExportRequest
+from ..services.analyzer import GROQ_CHOICE, analyze_transcript, AnalysisError
 from ..services.model_catalog import fetch_free_models
 from ..services.transcript import (
     detect_platform,
@@ -121,13 +121,34 @@ class _TemporaryAudioResponse(FileResponse):
             _release_temp_audio(self.audio_id)
 
 
-@router.get("/config")
-async def get_config():
-    models = await fetch_free_models()
-    default = settings.llm_model
+async def _router_models(extra: bool) -> tuple[list[dict], str]:
+    """Keep operator defaults separate from providers that require explicit selection."""
+    reserved = {GROQ_CHOICE, VIREONIX_CHOICE}
+    models = []
+    if not extra or settings.openrouter_api_key:
+        models = [m for m in await fetch_free_models() if m["id"] not in reserved]
+    default = settings.llm_model if settings.llm_model not in reserved else ""
     free_ids = {m["id"] for m in models}
     if default not in free_ids and models:
         default = models[0]["id"]
+    if not models and default and settings.openrouter_api_key:
+        models.append({"id": default, "name": f"OpenRouter · {default}"})
+    return models, default
+
+
+@router.get("/config")
+async def get_config():
+    groq = settings.groq_analysis_available
+    extra = groq or settings.vireonix_enabled
+    models, default = await _router_models(extra)
+    if extra and not models:
+        # Browsers select the first option even without a selected attribute.
+        default = ""
+        models.append({"id": "", "name": "Choose a model"})
+    if settings.vireonix_enabled:
+        models.append({"id": VIREONIX_CHOICE, "name": "Vireonix Auto"})
+    if groq:
+        models.append({"id": GROQ_CHOICE, "name": "Groq · GPT-OSS 20B (short texts)"})
     return {
         "default_model": default,
         "models": models,
@@ -232,7 +253,7 @@ async def analyze_chapter(req: AnalyzeRequest):
         result = await analyze_transcript(transcript, req.model, source_type=req.source_type or "book")
     except AnalysisError as e:
         logger.error("Chapter analysis failed: {}", e)
-        raise HTTPException(502, "Analysis failed. Try a different model.")
+        raise HTTPException(502, e.public_message)
     return AnalysisResponse(**result)
 
 
@@ -324,7 +345,7 @@ async def analyze_video(req: AnalyzeRequest):
         result = await analyze_transcript(transcript, req.model, source_type=source_type)
     except AnalysisError as e:
         logger.error("Analysis failed: {}", e)
-        raise HTTPException(502, "Analysis failed. Try a different model.")
+        raise HTTPException(502, e.public_message)
 
     return AnalysisResponse(**result)
 
@@ -455,7 +476,7 @@ async def analyze_video_stream(req: AnalyzeRequest):
                 result = await analyze_transcript(transcript, req.model, source_type=source_type)
             except AnalysisError as e:
                 logger.error("Analysis failed: {}", e)
-                yield _sse_event("error", 0, "Analysis failed. Try a different model.")
+                yield _sse_event("error", 0, e.public_message)
                 return
 
             yield _sse_event("done", 100, "Analysis complete", result)

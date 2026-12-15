@@ -69,6 +69,8 @@ def provider(monkeypatch, catalog_entries):
         assert request.url.path == "/api/v1/chat/completions"
         model = json.loads(request.content)["model"]
         state["calls"].append(model)
+        if state.get("unauthorized"):
+            return httpx.Response(401, request=request, text="synthetic-private-diagnostic")
         if model in state["fail_models"]:
             return httpx.Response(
                 503, request=request, json={"error": {"message": "Unavailable"}}
@@ -289,3 +291,26 @@ async def test_explicit_operator_default_remains_allowed_as_fallback(
     )
     assert result["model_used"] == "google/gemini-2.0-flash-001"
     assert provider["calls"] == ["catalog/free-text", "google/gemini-2.0-flash-001"]
+
+
+@pytest.mark.parametrize("path", ["/api/analyze", "/api/analyze-chapter", "/api/analyze-stream"])
+@pytest.mark.parametrize("missing", [False, True])
+def test_provider_access_failure_stops_fallback(client, provider, monkeypatch, path, missing):
+    provider["unauthorized"] = True
+    monkeypatch.setattr(analyzer, "FALLBACK_MODELS", ["catalog/free-text"])
+    if missing:
+        monkeypatch.setattr(analyzer.settings, "openrouter_api_key", "")
+    response = client.post(
+        path, json={"url": "", "text": "Study material.", "model": "operator/default"}
+    )
+    assert provider["calls"] == ([] if missing else ["operator/default"])
+    assert "synthetic-private-diagnostic" not in response.text
+    message = "Analysis is temporarily unavailable. Please try again later."
+    if path.endswith("-stream"):
+        assert response.status_code == 200
+        assert response.text.count('"stage": "error"') == 1
+        assert '"stage": "done"' not in response.text
+        assert message in response.text
+    else:
+        assert response.status_code == 502
+        assert response.json()["detail"] == message
