@@ -1015,13 +1015,14 @@ nav {
     </label>
     <div id="fileStatus" style="display:none;margin-top:8px;padding:10px 14px;background:var(--surface2);border:1.5px solid var(--border-light)">
       <p id="fileStatusText" style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text)"></p>
+      <div id="chapterPicker"></div>
       <div id="whisperProgress" style="display:none;margin-top:8px">
         <div style="height:4px;background:var(--border-light);overflow:hidden"><div id="whisperBar" style="height:100%;background:var(--accent);width:0%;transition:width 0.3s"></div></div>
         <p id="whisperStatusText" style="font-family:var(--font-mono);font-size:0.65rem;color:var(--text3);margin-top:4px"></p>
       </div>
     </div>
 
-    <textarea id="transcriptInput" hidden></textarea>
+
 
     <div id="reviewBlock" style="display:none;margin-top:12px">
       <label class="field-label" data-i18n="reviewLabel">Review transcript (edit if needed)</label>
@@ -1335,7 +1336,7 @@ function resetSharing() {
 modelPicker.addEventListener('change', resetSharing);
 window.addEventListener('pageshow', resetSharing);
 document.addEventListener('input', event => {
-  if (event.target.matches('#urlInput, #transcriptInput, .chapter-cb')) resetSharing();
+  if (event.target.matches('#urlInput, .chapter-cb')) resetSharing();
 });
 
 function takeConsent(model) {
@@ -1401,6 +1402,8 @@ function selectFile(file) {
   if (file.size > 100 * 1024 * 1024) return toast('File too large (max 100MB)', 'error');
   resetSharing();
   window._bookChapters = null;
+  document.getElementById('chapterPicker').innerHTML = '';
+  document.getElementById('urlInput').value = '';
   uploadedFile = file;
   fileTranscript = null;
   fileStatus.style.display = '';
@@ -1490,7 +1493,7 @@ async function transcribeFile() {
 
 // ─── Transcript Review ───
 function showChapterPicker(chapters) {
-  const container = document.getElementById('fileStatus');
+  const container = document.getElementById('chapterPicker');
   let html = '<div style="margin-top:10px;max-height:300px;overflow-y:auto">';
   chapters.forEach((ch, i) => {
     const words = ch.word_count || ch.text?.split(' ').length || 0;
@@ -1502,7 +1505,7 @@ function showChapterPicker(chapters) {
   });
   html += '</div>';
   html += `<button class="action-btn primary" style="margin-top:10px;width:100%" onclick="analyzeSelectedChapters()">Analyze selected chapters →</button>`;
-  container.innerHTML += html;
+  container.innerHTML = html;
   container.style.display = '';
 }
 
@@ -1510,15 +1513,12 @@ async function analyzeFullBook() {
   const chapters = window._bookChapters;
   if (!chapters) return;
   const allText = chapters.map(c => c.text).join('\n\n');
-  document.getElementById('transcriptInput').value = allText;
-  uploadedFile = null;
-  window._bookChapters = null;
-  document.getElementById('fileStatus').style.display = 'none';
-  document.getElementById('analyzeBtn').click();
+  return analyze(allText);
 }
 
 async function analyzeSelectedChapters() {
-  const cbs = document.querySelectorAll('.chapter-cb:checked');
+  const picker = document.getElementById('chapterPicker');
+  const cbs = picker.querySelectorAll('.chapter-cb:checked');
   if (!cbs.length) return toast('Select at least one chapter', 'error');
   const chapters = window._bookChapters;
   if (!chapters) return;
@@ -1527,15 +1527,14 @@ async function analyzeSelectedChapters() {
   const consent = takeConsent(model);
   if (!consent) return;
   const version = materialVersion;
-  const btn = document.querySelector('#fileStatus .action-btn');
+  const btn = document.querySelector('#chapterPicker .action-btn');
   const originalLabel = btn?.textContent;
   if (btn) { btn.textContent = 'Analyzing...'; btn.disabled = true; }
 
-  const statusEl = document.getElementById('fileStatus');
   const results = [];
 
   for (const cb of cbs) {
-    if (consent.vireonix_consent && materialVersion !== version) {
+    if (materialVersion !== version || chapters !== window._bookChapters) {
       if (btn) { btn.textContent = originalLabel; btn.disabled = false; }
       return toast(t('confirmSharing'), 'error');
     }
@@ -1561,6 +1560,8 @@ async function analyzeSelectedChapters() {
     }
   }
 
+  if (btn) { btn.textContent = originalLabel; btn.disabled = false; }
+  if (materialVersion !== version || chapters !== window._bookChapters) return;
   if (!results.length) return toast('All chapters failed', 'error');
 
   // Merge results into one analysis
@@ -1586,7 +1587,6 @@ async function analyzeSelectedChapters() {
   currentAnalysis.analyzed_at = new Date().toISOString();
   renderResults(merged);
   toast(`Analyzed ${results.length} chapters: ${merged.flashcards.length} flashcards`, 'success');
-  window._bookChapters = null;
 }
 
 function showTranscriptReview(text) {
@@ -1609,16 +1609,22 @@ function showTranscriptReview(text) {
 }
 
 // ─── Analyze ───
-document.getElementById('analyzeBtn').onclick = analyze;
+document.getElementById('analyzeBtn').onclick = () => analyze();
 
-async function analyze() {
-  const url = document.getElementById('urlInput').value.trim();
-  let text = document.getElementById('transcriptInput').value.trim();
+async function analyze(bookText = '') {
+  const url = bookText ? '' : document.getElementById('urlInput').value.trim();
+  let text = bookText.trim();
   const model = document.getElementById('modelSelect').value;
   if (!model) return toast(t('chooseModel'), 'error');
   const consent = takeConsent(model);
   if (!consent) return;
   const version = materialVersion;
+  if (url || bookText) {
+    window._bookChapters = null;
+    document.getElementById('chapterPicker').innerHTML = '';
+    uploadedFile = null;
+    fileTranscript = null;
+  }
 
   // If file uploaded — PDF or audio/video
   if (uploadedFile && !url && !text) {
