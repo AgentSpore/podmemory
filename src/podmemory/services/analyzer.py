@@ -96,8 +96,8 @@ class ProviderAccessError(AnalysisError):
 
 
 def _cache_key(text: str, model: str) -> str:
-    h = hashlib.md5(f"{model}:{text[:5000]}".encode()).hexdigest()
-    return h
+    """Whole text and full model id (provider prefix included): distinct inputs never share a result."""
+    return hashlib.sha256(json.dumps([model, text]).encode()).hexdigest()
 
 
 def _cache_get(key: str) -> dict | None:

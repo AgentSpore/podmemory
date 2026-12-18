@@ -167,6 +167,52 @@ def test_openrouter_stays_default_and_isolated(client, llm7):
     assert TOKEN not in llm7.calls[0].headers["authorization"]
 
 
+def _llm7_sent(call):
+    return json.loads(call.content)["messages"][1]["content"]
+
+
+def test_cache_isolates_documents_with_a_shared_prefix(client, llm7):
+    shared = "Synthetic shared preamble. " * 300
+    first, second = shared + "Pump A moves 40 litres.", shared + "Pump B moves 90 litres."
+    for text in (first, second, first):
+        assert client.post("/api/analyze", json=BODY | dict(text=text)).status_code == 200
+    assert [_llm7_sent(c) for c in llm7.calls] == [first, second]
+
+
+def test_cache_isolates_models_of_one_provider(client, llm7, monkeypatch):
+    monkeypatch.setattr(settings, "llm7_models", "gpt-oss:20b,mistral-small")
+    for model in (MODEL, "llm7:mistral-small", MODEL, "llm7:mistral-small"):
+        response = client.post("/api/analyze", json=BODY | dict(model=model))
+        assert response.json()["model_used"] == model
+    assert [json.loads(c.content)["model"] for c in llm7.calls] == ["gpt-oss:20b", "mistral-small"]
+
+
+def test_cache_never_serves_another_providers_result(client, llm7):
+    assert client.post("/api/analyze", json={"text": TEXT}).json()["model_used"] == "free/model"
+    assert client.post("/api/analyze", json=BODY).json()["model_used"] == MODEL
+    assert [c.url.host for c in llm7.calls] == ["openrouter.ai", "api.llm7.io"]
+
+
+@pytest.mark.parametrize("route", ROUTES)
+def test_pasted_text_request_matches_the_privacy_notice(client, llm7, route):
+    pasted = "Synthetic pasted note: the kettle boils in 3 minutes."
+    assert client.post("/api/" + route, json=BODY | dict(text=pasted)).status_code == 200
+    (call,) = llm7.calls
+    assert call.url.host == "api.llm7.io"
+    assert _llm7_sent(call) == pasted
+    assert set(call.headers) & {"cookie", "referer", "x-forwarded-for"} == set()
+    assert "http" not in call.content.decode().replace("https://api.llm7.io", "")
+
+
+def test_extracted_text_is_sent_without_its_source(client, llm7):
+    extracted = "Synthetic chapter extracted from a local PDF: bees visit 50 flowers."
+    body = BODY | dict(text=extracted, source_type="pdf")
+    assert client.post("/api/analyze-stream", json=body).status_code == 200
+    (call,) = llm7.calls
+    assert _llm7_sent(call) == extracted
+    assert ".pdf" not in call.content.decode() and "source_type" not in call.content.decode()
+
+
 def test_cache_is_separate_per_provider(client, llm7):
     assert client.post("/api/analyze", json=BODY).json()["model_used"] == MODEL
     assert client.post("/api/analyze", json={"text": TEXT}).json()["model_used"] == "free/model"

@@ -1367,8 +1367,12 @@ document.addEventListener('input', event => {
   if (event.target.matches('#urlInput, .chapter-cb')) resetSharing();
 });
 
-function takeConsent(model) {
+function takeConsent(model, url = '') {
   if (isLLM7(model)) {
+    if (url) {
+      toast(t('llm7NoUrl'), 'error');
+      return null;
+    }
     if (!llm7Sharing.checked) {
       llm7Sharing.focus();
       toast(t('confirmLLM7'), 'error');
@@ -1649,15 +1653,17 @@ function showTranscriptReview(text) {
 document.getElementById('analyzeBtn').onclick = () => analyze();
 
 async function analyze(bookText = '') {
-  const url = bookText ? '' : document.getElementById('urlInput').value.trim();
-  let text = bookText.trim();
+  const input = bookText ? '' : document.getElementById('urlInput').value.trim();
+  // A link has no spaces and starts with a scheme or looks like a host name; anything else is pasted text.
+  const isLink = /^(https?:\/\/|www\.)\S+$/i.test(input) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(input);
+  const url = isLink ? input : '';
+  let text = bookText.trim() || (url ? '' : input);
   const model = document.getElementById('modelSelect').value;
   if (!model) return toast(t('chooseModel'), 'error');
-  if (isLLM7(model) && url) return toast(t('llm7NoUrl'), 'error');
-  const consent = takeConsent(model);
+  const consent = takeConsent(model, url);
   if (!consent) return;
   const version = materialVersion;
-  if (url || bookText) {
+  if (input || bookText) {
     window._bookChapters = null;
     document.getElementById('chapterPicker').innerHTML = '';
     uploadedFile = null;

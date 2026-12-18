@@ -64,7 +64,7 @@ The endpoint is fixed to `https://api.llm7.io/v1/chat/completions`. The HTTP API
 
 Privacy: the [LLM7 privacy policy](https://llm7.io/privacy) describes retention and dataset use; the app shows this link next to the consent checkbox. Do not send private or confidential material. Quotas are set per token by LLM7; expect `429` when they are exhausted.
 
-Synthetic verification: start the app with the three variables above, paste a short synthetic text (for example "The garden pump moves 40 litres per minute."), select the LLM7 model, tick the consent box and analyze; a summary and at least one card appear. Offline, `python -m pytest tests/test_llm7.py` covers the same flow with a mocked provider, and `node --test tests/test_llm7_consent.cjs` covers the consent UI.
+Synthetic verification: start the app with the three variables above, paste a short synthetic text (for example "The garden pump moves 40 litres per minute."), select the LLM7 model, tick the consent box and analyze; a summary and at least one card appear. Offline, `python -m pytest tests/test_llm7.py` covers the same flow with a mocked provider, `node --test tests/test_paste_analyze.cjs` clicks Analyze on pasted text and checks the rendered summary and card, and `node --test tests/test_llm7_consent.cjs` covers the consent UI. Text in the URL field that is not a link is analyzed as pasted text.
 
 Rollback: unset `PM_LLM7_ENABLED` (or the token) and restart. The option disappears from `/api/config` and every `llm7:` request is rejected without network access.
 
