@@ -22,6 +22,24 @@ from ..core.config import settings
 
 _WHISPER_MODELS = ["whisper-large-v3-turbo", "whisper-large-v3"]
 
+
+def _proxy_url() -> str | None:
+    return os.getenv("YT_PROXY_URL") or os.getenv("IG_PROXY_URL") or None
+
+
+def _ydl_options(options: dict) -> dict:
+    proxy = _proxy_url()
+    return {**options, "proxy": proxy} if proxy else options
+
+
+def _hide_proxy(exc: Exception) -> Exception:
+    """yt-dlp may quote the proxy URL, credentials included, in its errors."""
+    proxy = _proxy_url()
+    if proxy and proxy in str(exc):
+        return RuntimeError(str(exc).replace(proxy, "<proxy>"))
+    return exc
+
+
 # SRT/VTT noise: timestamps, sequence numbers, headers, HTML tags
 _SUB_TIMESTAMP_RE = re.compile(r"\d{2}:\d{2}[:\.,]\d{2,3}\s*-->.*")
 _SUB_HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -51,8 +69,11 @@ async def fetch_subtitles(url: str) -> dict | None:
     Returns {text, source, language} or None if unavailable.
     """
     def _fetch() -> dict | None:
-        with yt_dlp.YoutubeDL({"quiet": True, "skip_download": True, "writesubtitles": True}) as ydl:
-            info = ydl.extract_info(url, download=False)
+        with yt_dlp.YoutubeDL(_ydl_options({"quiet": True, "skip_download": True, "writesubtitles": True})) as ydl:
+            try:
+                info = ydl.extract_info(url, download=False)
+            except Exception as exc:
+                raise _hide_proxy(exc) from None
 
         subs = info.get("subtitles") or {}
         if not subs:
@@ -143,8 +164,11 @@ async def download_audio(url: str) -> Path:
             "force_keyframes_at_cuts": True,
         }
 
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=True)
+        with yt_dlp.YoutubeDL(_ydl_options(ydl_opts)) as ydl:
+            try:
+                info = ydl.extract_info(url, download=True)
+            except Exception as exc:
+                raise _hide_proxy(exc) from None
             for f in Path(tmp_dir).iterdir():
                 if f.is_file() and f.suffix in (".mp3", ".m4a", ".ogg", ".opus", ".wav"):
                     return f
