@@ -13,6 +13,7 @@ import os
 import re
 import tempfile
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 import httpx
 import yt_dlp
@@ -27,17 +28,59 @@ def _proxy_url() -> str | None:
     return os.getenv("YT_PROXY_URL") or os.getenv("IG_PROXY_URL") or None
 
 
+def _proxy_secrets() -> list[str]:
+    """The proxy URL plus its credentials, raw and percent-decoded, longest first."""
+    proxy = _proxy_url()
+    if not proxy:
+        return []
+    parts = urlsplit(proxy)
+    found = {proxy, unquote(proxy)}
+    for value in (parts.username, parts.password):
+        if value:
+            found |= {value, unquote(value)}
+    return sorted(found, key=len, reverse=True)
+
+
+def _redact(text: str) -> str:
+    for secret in _proxy_secrets():
+        text = text.replace(secret, "<proxy>")
+    return text
+
+
+class _RedactingLogger:
+    """yt-dlp logger: messages that would go to stdout/stderr go to loguru, proxy removed."""
+
+    def debug(self, msg: str) -> None:
+        logger.debug("yt-dlp: {}", _redact(msg))
+
+    def info(self, msg: str) -> None:
+        logger.info("yt-dlp: {}", _redact(msg))
+
+    def warning(self, msg: str) -> None:
+        logger.warning("yt-dlp: {}", _redact(msg))
+
+    def error(self, msg: str) -> None:
+        logger.error("yt-dlp: {}", _redact(msg))
+
+
 def _ydl_options(options: dict) -> dict:
     proxy = _proxy_url()
-    return {**options, "proxy": proxy} if proxy else options
+    return {**options, "proxy": proxy, "logger": _RedactingLogger()} if proxy else options
 
 
 def _hide_proxy(exc: Exception) -> Exception:
     """yt-dlp may quote the proxy URL, credentials included, in its errors."""
-    proxy = _proxy_url()
-    if proxy and proxy in str(exc):
-        return RuntimeError(str(exc).replace(proxy, "<proxy>"))
-    return exc
+    redacted = _redact(str(exc))
+    return RuntimeError(redacted) if redacted != str(exc) else exc
+
+
+def _run_ydl(options: dict, action):
+    """Create, use and close one YoutubeDL; errors from any of the three lose the proxy."""
+    try:
+        with yt_dlp.YoutubeDL(_ydl_options(options)) as ydl:
+            return action(ydl)
+    except Exception as exc:
+        raise _hide_proxy(exc) from None
 
 
 # SRT/VTT noise: timestamps, sequence numbers, headers, HTML tags
@@ -69,11 +112,10 @@ async def fetch_subtitles(url: str) -> dict | None:
     Returns {text, source, language} or None if unavailable.
     """
     def _fetch() -> dict | None:
-        with yt_dlp.YoutubeDL(_ydl_options({"quiet": True, "skip_download": True, "writesubtitles": True})) as ydl:
-            try:
-                info = ydl.extract_info(url, download=False)
-            except Exception as exc:
-                raise _hide_proxy(exc) from None
+        info = _run_ydl(
+            {"quiet": True, "skip_download": True, "writesubtitles": True},
+            lambda ydl: ydl.extract_info(url, download=False),
+        )
 
         subs = info.get("subtitles") or {}
         if not subs:
@@ -164,11 +206,8 @@ async def download_audio(url: str) -> Path:
             "force_keyframes_at_cuts": True,
         }
 
-        with yt_dlp.YoutubeDL(_ydl_options(ydl_opts)) as ydl:
-            try:
-                info = ydl.extract_info(url, download=True)
-            except Exception as exc:
-                raise _hide_proxy(exc) from None
+        def _fetch(ydl) -> Path:
+            info = ydl.extract_info(url, download=True)
             for f in Path(tmp_dir).iterdir():
                 if f.is_file() and f.suffix in (".mp3", ".m4a", ".ogg", ".opus", ".wav"):
                     return f
@@ -177,6 +216,8 @@ async def download_audio(url: str) -> Path:
                 if candidate.exists():
                     return candidate
             raise RuntimeError("Download completed but audio file not found")
+
+        return _run_ydl(ydl_opts, _fetch)
 
     return await asyncio.to_thread(_download)
 
