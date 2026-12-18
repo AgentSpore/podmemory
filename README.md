@@ -50,6 +50,24 @@ Open the app, select **Vireonix Auto**, and confirm sharing for each analysis or
 
 The pilot rejects text over 64,000 UTF-8 bytes before sending it. The limit applies per chapter for books. One worker admits two concurrent requests and 60 attempts per rolling hour. A provider 429 pauses requests for 60 to 3,600 seconds. These counters reset on restart. Multiple workers or services sharing an IP need coordinated limits because [provider quotas](https://vireonix.ai/terms) apply to the IP. Disable the flag and restart to remove this option.
 
+### Opt-in LLM7 text analysis
+
+LLM7 is an alternative for text analysis when OpenRouter is unavailable, for example after a provider-wide authentication failure. OpenRouter stays the default; LLM7 is used only when a listener selects an `LLM7 · <model>` entry and confirms sharing for that analysis.
+
+Configuration (server-side only, never sent to the browser):
+
+- `PM_LLM7_ENABLED=true` turns the option on.
+- `PM_LLM7_TOKEN`: your LLM7 token from https://token.llm7.io. Anonymous access is not used; without a token the option stays hidden.
+- `PM_LLM7_MODELS`: comma-separated allow-list of LLM7 model ids, for example `gpt-oss:20b`. Only these appear in `/api/config` and only these are accepted; any other `llm7:` model is rejected before content is sent.
+
+The endpoint is fixed to `https://api.llm7.io/v1/chat/completions`. The HTTP API requires `model="llm7:<allowed id>"` and the JSON boolean `llm7_consent=true`; a request with a `url` is rejected, so only pasted or already extracted text is sent (files, audio and links are processed locally first and never forwarded). Results are cached per provider and model. There is no retry and no fallback to another provider: a 401, a 429 (with the `Retry-After` wait when given), a timeout, malformed JSON or an empty summary each produce one actionable error. Inputs, the token and raw provider errors are not logged.
+
+Privacy: the [LLM7 privacy policy](https://llm7.io/privacy) describes retention and dataset use; the app shows this link next to the consent checkbox. Do not send private or confidential material. Quotas are set per token by LLM7; expect `429` when they are exhausted.
+
+Synthetic verification: start the app with the three variables above, paste a short synthetic text (for example "The garden pump moves 40 litres per minute."), select the LLM7 model, tick the consent box and analyze; a summary and at least one card appear. Offline, `python -m pytest tests/test_llm7.py` covers the same flow with a mocked provider, and `node --test tests/test_llm7_consent.cjs` covers the consent UI.
+
+Rollback: unset `PM_LLM7_ENABLED` (or the token) and restart. The option disappears from `/api/config` and every `llm7:` request is rejected without network access.
+
 ## Development
 
 Python 3.13 matches the container runtime. System `ffmpeg` is needed for audio extraction. Python dependencies are resolved in `uv.lock`; do not regenerate the lock during a release build.
