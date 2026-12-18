@@ -7,7 +7,9 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '../src/podmemory/static/index.html'), 'utf8');
 const start = html.indexOf('// Reads the re-analysis stream');
 const end = html.indexOf('// ─── Render Results ───');
-const source = html.slice(start, end);
+// Page-level helpers analyze() may call (present once the LLM7 option lands); taken from the page, not stubbed.
+const helpers = (html.match(/^const isLLM7 = .*$/m) || [''])[0];
+const source = helpers + '\n' + html.slice(start, end);
 
 const HINT = 'Analysis failed. Try a different model.';
 const sse = events => events.map(e => typeof e === 'string' ? e : `data: ${JSON.stringify(e)}\n`).join('');
