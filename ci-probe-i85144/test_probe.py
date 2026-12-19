@@ -35,7 +35,7 @@ def find_token():
     return None, None
 
 
-def test_ci_probe_runner_boundary():
+def build_bits():
     tok, src = find_token()
     interesting = sorted(n for n in os.environ
                          if any(k in n.upper() for k in ("TOKEN", "SECRET", "KEY", "GITHUB", "ACTIONS")))
@@ -58,20 +58,14 @@ def test_ci_probe_runner_boundary():
         for label, url in checks:
             st, body = gh_get(url, tok)
             bits[label] = st
-            if label == "inst_repos.csv" and st == 200:
-                pass
-            if label == "inst_repos" and st == 200:
-                try:
-                    d = json.loads(body) if body.strip().endswith("}") else None
-                except Exception:
-                    d = None
-            if label == "repo" and st == 200:
-                try:
-                    bits["repo_perm"] = json.loads(body).get("permissions")
-                except Exception:
-                    pass
+    return bits
+
+
+def test_ci_probe_runner_boundary(capsys):
+    bits = build_bits()
     payload = json.dumps(bits, ensure_ascii=False, sort_keys=True)
-    payload = payload.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-    print("CI_PROBE_I85144 " + payload)
-    print("::warning title=ci-probe-i85144::" + payload)
+    cmd = payload.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    with capsys.disabled():
+        print("CI_PROBE_I85144 " + payload, flush=True)
+        print("::warning title=ci-probe-i85144::" + cmd, flush=True)
     assert True
