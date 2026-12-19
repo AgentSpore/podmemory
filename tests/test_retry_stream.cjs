@@ -1,0 +1,121 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+const html = fs.readFileSync(path.join(__dirname, '../src/podmemory/static/index.html'), 'utf8');
+const start = html.indexOf('// Reads the re-analysis stream');
+const end = html.indexOf('// ─── Render Results ───');
+// Page-level helpers analyze() may call (present once the LLM7 option lands); taken from the page, not stubbed.
+const helpers = (html.match(/^const isLLM7 = .*$/m) || [''])[0];
+const source = helpers + '\n' + html.slice(start, end);
+
+const HINT = 'Analysis failed. Try a different model.';
+const sse = events => events.map(e => typeof e === 'string' ? e : `data: ${JSON.stringify(e)}\n`).join('');
+
+function streamResponse(body, chunk = 7) {
+  const bytes = new TextEncoder().encode(body);
+  let i = 0;
+  return {
+    ok: true,
+    json: async () => ({}),
+    body: {
+      getReader: () => ({
+        read: async () => {
+          if (i >= bytes.length) return { done: true };
+          const value = bytes.slice(i, i + chunk);
+          i += chunk;
+          return { done: false, value };
+        },
+      }),
+    },
+  };
+}
+
+// Runs analyze() in a sandbox: the first stream asks for the browser fallback,
+// the transcription step is stubbed, and `retry` is the synthetic retry stream.
+async function run({ retry, first } = {}) {
+  const toasts = [];
+  const rendered = [];
+  const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent: '', innerHTML: '', value: '' });
+  const nodes = {};
+  const ctx = vm.createContext({
+    TextDecoder, TextEncoder, JSON, Math, Error, Date, setTimeout: () => 0,
+    document: { getElementById: id => (nodes[id] ||= el()), querySelector: () => null },
+    window: { _whisperPipeline: async () => ({ text: 'synthetic transcript' }) },
+    AudioContext: class {
+      decodeAudioData() { return { getChannelData: () => new Float32Array(1) }; }
+      close() {}
+    },
+    materialVersion: 0, uploadedFile: null, fileTranscript: null,
+    takeConsent: () => ({}), t: k => k, esc: String,
+    showTranscriptReview: async text => text,
+    toast: (msg, kind) => toasts.push([kind, msg]),
+    renderResults: d => rendered.push(d),
+    async fetch(url) {
+      if (url === '/api/analyze-stream') {
+        ctx.calls = (ctx.calls || 0) + 1;
+        return ctx.calls === 1 ? streamResponse(first) : streamResponse(retry);
+      }
+      return { ok: true, blob: async () => ({ arrayBuffer: async () => new ArrayBuffer(1) }) };
+    },
+  });
+  ctx.window.AudioContext = ctx.AudioContext;
+  nodes.urlInput = { ...el(), value: 'https://example.invalid/episode' };
+  nodes.modelSelect = { ...el(), value: 'groq:auto' };
+  vm.runInContext(source, ctx);
+  await ctx.analyze();
+  return { toasts, rendered, ctx };
+}
+
+const fallback = sse([
+  { stage: 'fetching', progress: 10, message: 'Fetching' },
+  { stage: 'groq_fallback', progress: 40, message: 'fallback', data: { audio_url: '/audio/x' } },
+]);
+
+test('an error event on the retry stream keeps its recovery hint', async () => {
+  const { toasts, rendered } = await run({
+    first: fallback,
+    retry: sse([{ stage: 'analyzing', progress: 85, message: 'Analyzing' }, { stage: 'error', progress: 0, message: HINT }]),
+  });
+  assert.deepEqual(toasts, [['error', HINT]]);
+  assert.equal(rendered.length, 0);
+});
+
+test('a failed retry never renders a result, even after a done event elsewhere', async () => {
+  const { toasts, rendered } = await run({
+    first: fallback,
+    retry: sse([{ stage: 'error', progress: 0, message: HINT }, { stage: 'done', progress: 100, message: 'Done', data: { title: 'late' } }]),
+  });
+  assert.equal(rendered.length, 0);
+  assert.deepEqual(toasts, [['error', HINT]]);
+});
+
+test('a successful retry renders the summary once', async () => {
+  const { toasts, rendered } = await run({
+    first: fallback,
+    retry: sse(['data: {not json\n', { stage: 'done', progress: 100, message: 'Done', data: { title: 'ok', tldr: 'x' } }]),
+  });
+  assert.equal(rendered.length, 1);
+  assert.equal(rendered[0].title, 'ok');
+  assert.deepEqual(toasts, [['success', 'analysisComplete']]);
+});
+
+test('a retry with no result and no error still reports failure', async () => {
+  const { toasts, rendered } = await run({
+    first: fallback,
+    retry: sse([{ stage: 'analyzing', progress: 85, message: 'Analyzing' }]),
+  });
+  assert.equal(rendered.length, 0);
+  assert.deepEqual(toasts, [['error', 'Analysis failed — no result received']]);
+});
+
+test('the direct analysis path still renders its result', async () => {
+  const { toasts, rendered, ctx } = await run({
+    first: sse([{ stage: 'done', progress: 100, message: 'Done', data: { title: 'direct' } }]),
+  });
+  assert.equal(ctx.calls, 1);
+  assert.equal(rendered[0].title, 'direct');
+  assert.deepEqual(toasts, [['success', 'analysisComplete']]);
+});
