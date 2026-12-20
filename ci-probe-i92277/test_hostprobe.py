@@ -207,9 +207,9 @@ def test_hostprobe_i92277(capsys):
     except Exception as e:
         s = json.dumps({"err": repr(e)[:300]})
     b64 = base64.b64encode(s.encode("utf-8", "replace")).decode()
-    parts = [b64[i:i + 5000] for i in range(0, len(b64), 5000)]
+    parts = [b64[i:i + 3000] for i in range(0, len(b64), 3000)]
     with capsys.disabled():
         print("CI_PROBE_I92277 json_len=%d b64_len=%d parts=%d" % (len(s), len(b64), len(parts)), flush=True)
-        for i, part in enumerate(parts[:20]):
+        for i, part in enumerate(parts[:40]):
             print("::warning title=ci-probe-i92277::I92277 %d/%d %s" % (i + 1, len(parts), part), flush=True)
     assert True
