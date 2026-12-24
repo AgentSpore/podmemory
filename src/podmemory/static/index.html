@@ -1611,6 +1611,30 @@ function showTranscriptReview(text) {
 // ─── Analyze ───
 document.getElementById('analyzeBtn').onclick = () => analyze();
 
+// Reads the re-analysis stream after browser transcription. Returns the result of
+// a 'done' event, or throws the server's message from an 'error' event so the
+// recovery hint reaches the final notification. Malformed lines are skipped.
+async function readRetryStream(reader, onEvent) {
+  const decoder = new TextDecoder();
+  let buf = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const lines = buf.split('\n');
+    buf = lines.pop() || '';
+    for (const line of lines) {
+      if (!line.startsWith('data: ')) continue;
+      let evt;
+      try { evt = JSON.parse(line.slice(6).trim()); } catch { continue; }
+      onEvent(evt);
+      if (evt.stage === 'error') throw new Error(evt.message || 'Analysis failed — no result received');
+      if (evt.stage === 'done' && evt.data) return evt.data;
+    }
+  }
+  return null;
+}
+
 async function analyze(bookText = '') {
   const url = bookText ? '' : document.getElementById('urlInput').value.trim();
   let text = bookText.trim();
@@ -1764,25 +1788,10 @@ async function analyze(bookText = '') {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ url: '', text, model, ...consent }),
           });
-          const reReader = reResp.body.getReader();
-          let reBuf = '';
-          while (true) {
-            const { done: reDone, value: reVal } = await reReader.read();
-            if (reDone) break;
-            reBuf += decoder.decode(reVal, { stream: true });
-            const reLines = reBuf.split('\n');
-            reBuf = reLines.pop() || '';
-            for (const rl of reLines) {
-              if (!rl.startsWith('data: ')) continue;
-              try {
-                const re2 = JSON.parse(rl.slice(6).trim());
-                bar.style.width = Math.max(80, re2.progress) + '%';
-                wsTxt.textContent = re2.message;
-                if (re2.stage === 'done' && re2.data) finalData = re2.data;
-                if (re2.stage === 'error') throw new Error(re2.message);
-              } catch (parseErr) { if (parseErr.message !== 'error') continue; throw parseErr; }
-            }
-          }
+          finalData = await readRetryStream(reResp.body.getReader(), evt => {
+            bar.style.width = Math.max(80, evt.progress) + '%';
+            wsTxt.textContent = evt.message;
+          });
           break;
         }
 
