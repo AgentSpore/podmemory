@@ -104,12 +104,19 @@ async def extract_from_pdf(pdf_data: bytes, filename: str = "document.pdf") -> E
     def _extract():
         import pymupdf
 
-        doc = pymupdf.open(stream=pdf_data, filetype="pdf")
-        pages = []
-        for page in doc:
-            pages.append(page.get_text())
-        doc.close()
-        return pages
+        try:
+            doc = pymupdf.open(stream=pdf_data, filetype="pdf")
+        except Exception as exc:
+            raise ValueError("PDF is empty or could not be read.") from exc
+        try:
+            pages = []
+            for page in doc:
+                pages.append(page.get_text())
+            return pages
+        except Exception as exc:
+            raise ValueError("PDF is empty or could not be read.") from exc
+        finally:
+            doc.close()
 
     pages = await asyncio.to_thread(_extract)
     if not pages:
