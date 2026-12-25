@@ -18,6 +18,11 @@ from bs4 import BeautifulSoup
 from ebooklib import epub
 from loguru import logger
 
+from .url_guard import run_fetch
+
+# Fetch and extraction together.
+_ARTICLE_TIMEOUT = 45
+
 
 @dataclass
 class ExtractedText:
@@ -81,7 +86,7 @@ async def extract_from_url(url: str) -> ExtractedText:
 
         return result, title, author
 
-    text, title, author = await asyncio.to_thread(_extract)
+    text, title, author = await run_fetch(_extract, timeout=_ARTICLE_TIMEOUT)
     chapters = _split_into_chapters(text)
     lang = "unknown"
 

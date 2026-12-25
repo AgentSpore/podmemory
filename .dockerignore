@@ -27,6 +27,7 @@ src/**
 !src/podmemory/services/audio_transcript.py
 !src/podmemory/services/text_extract.py
 !src/podmemory/services/transcript.py
+!src/podmemory/services/url_guard.py
 !src/podmemory/static/icon-192.svg
 !src/podmemory/static/index.html
 !src/podmemory/static/manifest.json

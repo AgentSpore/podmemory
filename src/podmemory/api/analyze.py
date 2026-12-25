@@ -4,12 +4,13 @@ import random
 import re
 import tempfile
 import time
+from contextlib import aclosing
 from pathlib import Path
 from dataclasses import dataclass
 from typing import AsyncGenerator
 
 import genanki
-from fastapi import APIRouter, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse, Response
 from loguru import logger
 from sse_starlette.sse import EventSourceResponse
@@ -23,12 +24,15 @@ from ..services.transcript import (
     detect_platform,
     get_youtube_transcript,
     from_user_paste,
+    Transcript,
 )
-from ..services.audio_transcript import download_audio, fetch_subtitles, transcribe_with_groq, download_youtube_audio, transcribe_url
+from ..services.audio_transcript import download_audio, fetch_subtitles, transcribe_with_groq, download_youtube_audio, transcribe_url, extractor_url
 from ..services.text_extract import extract_from_url, extract_from_pdf, extract_from_epub
+from ..services.url_guard import FetchBusy, UnsafeURL, UnsupportedLink, check_url, run_fetch
 
 router = APIRouter(prefix="/api", tags=["analysis"])
 
+_LINK_TIMEOUT = 30
 _yt_lock = asyncio.Lock()
 _yt_last_request: float = 0
 _YT_MIN_INTERVAL = 5
@@ -178,6 +182,8 @@ async def get_youtube_audio(video_id: str):
     try:
         audio_path = await download_youtube_audio(video_id)
         return FileResponse(audio_path, media_type="audio/mp4", filename=f"{video_id}.m4a")
+    except FetchBusy as e:
+        raise HTTPException(503, str(e))
     except Exception as e:
         logger.error("YouTube audio download failed for {}: {}", video_id, e)
         raise HTTPException(502, "Failed to download audio")
@@ -280,8 +286,51 @@ async def transcribe_audio(file: UploadFile = File(...)):
         raise HTTPException(502, "Transcription failed")
 
 
+async def _check_request_url(req: AnalyzeRequest) -> None:
+    """Refuse a non-public address before any handler code fetches it."""
+    if not req.url:
+        return
+    platform = detect_platform(req.url)
+    req.url = await check_url(req.url, platform)
+    if platform and platform != "youtube":
+        target = await run_fetch(extractor_url, req.url, timeout=_LINK_TIMEOUT)
+        if target is None:
+            raise UnsupportedLink
+        req.url = await check_url(target, platform)
+
+
+async def _checked_request(req: AnalyzeRequest) -> AnalyzeRequest:
+    try:
+        await _check_request_url(req)
+    except UnsafeURL as e:
+        raise HTTPException(400, str(e))
+    except FetchBusy as e:
+        raise HTTPException(503, str(e))
+    return req
+
+
+async def _platform_transcript(url: str, platform: str) -> Transcript:
+    try:
+        result = await transcribe_url(url, platform)
+    except FetchBusy as e:
+        raise HTTPException(503, str(e))
+    except RuntimeError as e:
+        msg = str(e)
+        if msg in ("NO_GROQ_KEY", "GROQ_RATE_LIMIT"):
+            raise HTTPException(503, f"GROQ_UNAVAILABLE: {msg}")
+        logger.error("Transcription failed for {} ({}): {}", url, platform, e)
+        raise HTTPException(502, f"Failed to transcribe {platform} video")
+    transcript = from_user_paste(result["text"], result.get("language", "unknown"))
+    transcript.source = result["source"]
+    return transcript
+
+
+def _download_failure(error: Exception, platform: str) -> str:
+    return str(error) if isinstance(error, FetchBusy) else f"Failed to download {platform} video"
+
+
 @router.post("/analyze", response_model=AnalysisResponse)
-async def analyze_video(req: AnalyzeRequest):
+async def analyze_video(req: AnalyzeRequest = Depends(_checked_request)):
     if not req.url and not req.text:
         raise HTTPException(400, "Provide a video URL or transcript text")
 
@@ -309,16 +358,7 @@ async def analyze_video(req: AnalyzeRequest):
             )
 
     elif req.url and platform:
-        try:
-            result = await transcribe_url(req.url, platform)
-            transcript = from_user_paste(result["text"], result.get("language", "unknown"))
-            transcript.source = result["source"]
-        except RuntimeError as e:
-            msg = str(e)
-            if msg in ("NO_GROQ_KEY", "GROQ_RATE_LIMIT"):
-                raise HTTPException(503, f"GROQ_UNAVAILABLE: {msg}")
-            logger.error("Transcription failed for {} ({}): {}", req.url, platform, e)
-            raise HTTPException(502, f"Failed to transcribe {platform} video")
+        transcript = await _platform_transcript(req.url, platform)
 
     elif req.url and not platform:
         # Not a video platform — try as article URL
@@ -329,6 +369,8 @@ async def analyze_video(req: AnalyzeRequest):
             source_type = "article"
         except ValueError as e:
             raise HTTPException(400, str(e))
+        except FetchBusy as e:
+            raise HTTPException(503, str(e))
         except Exception as e:
             logger.error("Article extraction failed for {}: {}", req.url, e)
             raise HTTPException(502, "Failed to extract article text")
@@ -355,6 +397,19 @@ def _sse_event(stage: str, progress: int, message: str, data: dict | None = None
     if data:
         payload["data"] = data
     return json_lib.dumps(payload, ensure_ascii=False)
+
+
+async def _guarded_events(req: AnalyzeRequest, events: AsyncGenerator[str, None]) -> AsyncGenerator[str, None]:
+    """The stream reports a refused address as an error event, which the frontend reads."""
+    try:
+        await _check_request_url(req)
+    except (UnsafeURL, FetchBusy) as e:
+        yield _sse_event("error", 0, str(e))
+        return
+    # Closing the response must close the inner generator too: it owns the temp audio.
+    async with aclosing(events):
+        async for event in events:
+            yield event
 
 
 @router.post("/analyze-stream")
@@ -407,7 +462,7 @@ async def analyze_video_stream(req: AnalyzeRequest):
                         audio_path = await download_audio(req.url)
                     except Exception as e:
                         logger.error("Download failed for {} ({}): {}", req.url, platform, e)
-                        yield _sse_event("error", 0, f"Failed to download {platform} video")
+                        yield _sse_event("error", 0, _download_failure(e, platform))
                         return
 
                     audio_transferred = False
@@ -449,7 +504,7 @@ async def analyze_video_stream(req: AnalyzeRequest):
                     transcript = from_user_paste(extracted.text, extracted.language)
                     transcript.source = f"article:{req.url}"
                     yield _sse_event("article_ready", 30, f"Extracted ({extracted.word_count} words)")
-                except ValueError as e:
+                except (ValueError, FetchBusy) as e:
                     yield _sse_event("error", 0, str(e))
                     return
                 except Exception as e:
@@ -485,7 +540,7 @@ async def analyze_video_stream(req: AnalyzeRequest):
             logger.error("Stream error: {}", e)
             yield _sse_event("error", 0, "Internal error")
 
-    return EventSourceResponse(event_generator())
+    return EventSourceResponse(_guarded_events(req, event_generator()))
 
 
 @router.post("/export/anki")

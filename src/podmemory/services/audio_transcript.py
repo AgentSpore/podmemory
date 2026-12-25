@@ -11,16 +11,59 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+import shutil
 import tempfile
+from copy import deepcopy
 from pathlib import Path
 
 import httpx
 import yt_dlp
 from loguru import logger
+from trafilatura.downloads import fetch_response
+from trafilatura.settings import DEFAULT_CONFIG
+from yt_dlp.extractor import gen_extractor_classes
 
 from ..core.config import settings
+from .url_guard import AUDIO_FETCHES, run_fetch
 
 _WHISPER_MODELS = ["whisper-large-v3-turbo", "whisper-large-v3"]
+
+# Only dedicated platform extractors are used.
+_EXTRACTORS = ["default", "-generic"]
+# trafilatura checks the peer address on every hop and caps the decoded size.
+# Here a certificate error fails the request.
+_FETCH_CONFIG = deepcopy(DEFAULT_CONFIG)
+_FETCH_CONFIG.set("DEFAULT", "INSECURE_SSL_FALLBACK", "off")
+_SUBTITLES_TIMEOUT = 60
+# Covers the download of 15 minutes of audio and its conversion.
+_DOWNLOAD_TIMEOUT = 600
+# Seconds ffmpeg waits for data from a media server; socket_timeout does not reach it.
+_MEDIA_IO_TIMEOUT = 30
+# Mobile and preview addresses of pages that a dedicated extractor reads.
+_REWRITES = (
+    ("//m.rutube.ru/", "//rutube.ru/"),
+    ("//m.bilibili.com/", "//www.bilibili.com/"),
+    ("//t.me/s/", "//t.me/"),
+)
+
+
+def _has_extractor(url: str) -> bool:
+    return any(ie.ie_key() != "Generic" and ie.suitable(url) for ie in gen_extractor_classes())
+
+
+def extractor_url(url: str) -> str | None:
+    """The URL a dedicated yt-dlp extractor reads, following a share link once.
+
+    The caller must check the result: a redirect may lead anywhere public.
+    """
+    for old, new in _REWRITES:
+        url = url.replace(old, new, 1)
+    if _has_extractor(url):
+        return url
+    response = fetch_response(url, config=_FETCH_CONFIG)
+    if response and _has_extractor(response.url):
+        return response.url
+    return None
 
 # SRT/VTT noise: timestamps, sequence numbers, headers, HTML tags
 _SUB_TIMESTAMP_RE = re.compile(r"\d{2}:\d{2}[:\.,]\d{2,3}\s*-->.*")
@@ -45,13 +88,23 @@ def _parse_subtitle_text(raw: str) -> str:
     return " ".join(lines)
 
 
+def _read_subtitle(url: str) -> str | None:
+    """Text of the subtitle file at a URL, or None when it cannot be used."""
+    response = fetch_response(url, decode=True, config=_FETCH_CONFIG)
+    if not response or response.status != 200 or not response.html or len(response.html) < 50:
+        return None
+    text = _parse_subtitle_text(response.html)
+    return text if len(text) >= 20 else None
+
+
 async def fetch_subtitles(url: str) -> dict | None:
     """Extract subtitles via yt-dlp metadata (no audio download).
 
     Returns {text, source, language} or None if unavailable.
     """
     def _fetch() -> dict | None:
-        with yt_dlp.YoutubeDL({"quiet": True, "skip_download": True, "writesubtitles": True}) as ydl:
+        options = {"quiet": True, "skip_download": True, "writesubtitles": True, "allowed_extractors": _EXTRACTORS}
+        with yt_dlp.YoutubeDL(options) as ydl:
             info = ydl.extract_info(url, download=False)
 
         subs = info.get("subtitles") or {}
@@ -63,19 +116,15 @@ async def fetch_subtitles(url: str) -> dict | None:
             if not sub_url:
                 continue
 
-            resp = httpx.get(sub_url, timeout=10)
-            if resp.status_code != 200 or len(resp.text) < 50:
-                continue
-
-            text = _parse_subtitle_text(resp.text)
-            if len(text) < 20:
+            text = _read_subtitle(sub_url)
+            if not text:
                 continue
 
             return {"text": text, "source": f"subtitles_{lang}", "language": lang}
 
         return None
 
-    return await asyncio.to_thread(_fetch)
+    return await run_fetch(_fetch, timeout=_SUBTITLES_TIMEOUT)
 
 
 async def transcribe_with_groq(audio_data: bytes, filename: str = "audio.mp3") -> dict:
@@ -121,6 +170,11 @@ async def transcribe_with_groq(audio_data: bytes, filename: str = "audio.mp3") -
         tmp.unlink(missing_ok=True)
 
 
+def _remove_download(path: Path) -> None:
+    """Delete a downloaded file and its temporary directory."""
+    shutil.rmtree(path.parent, ignore_errors=True)
+
+
 async def download_audio(url: str) -> Path:
     """Download audio via yt-dlp + ffmpeg extraction (mp3 64kbps)."""
     def _download() -> Path:
@@ -128,12 +182,15 @@ async def download_audio(url: str) -> Path:
         output_path = str(Path(tmp_dir) / "audio.%(ext)s")
 
         ydl_opts = {
+            "allowed_extractors": _EXTRACTORS,
             "format": "bestaudio[ext=m4a]/bestaudio/worst",
             "outtmpl": output_path,
             "quiet": True,
             "no_warnings": True,
             "extract_flat": False,
             "socket_timeout": 30,
+            # ffmpeg counts in microseconds.
+            "external_downloader_args": {"ffmpeg_i": ["-rw_timeout", str(_MEDIA_IO_TIMEOUT * 1_000_000)]},
             "postprocessors": [{
                 "key": "FFmpegExtractAudio",
                 "preferredcodec": "mp3",
@@ -143,18 +200,22 @@ async def download_audio(url: str) -> Path:
             "force_keyframes_at_cuts": True,
         }
 
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=True)
-            for f in Path(tmp_dir).iterdir():
-                if f.is_file() and f.suffix in (".mp3", ".m4a", ".ogg", ".opus", ".wav"):
-                    return f
-            prepared = Path(ydl.prepare_filename(info))
-            for candidate in (prepared, prepared.with_suffix(".mp3")):
-                if candidate.exists():
-                    return candidate
-            raise RuntimeError("Download completed but audio file not found")
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(url, download=True)
+                for f in Path(tmp_dir).iterdir():
+                    if f.is_file() and f.suffix in (".mp3", ".m4a", ".ogg", ".opus", ".wav"):
+                        return f
+                prepared = Path(ydl.prepare_filename(info))
+                for candidate in (prepared, prepared.with_suffix(".mp3")):
+                    if candidate.exists():
+                        return candidate
+                raise RuntimeError("Download completed but audio file not found")
+        except BaseException:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+            raise
 
-    return await asyncio.to_thread(_download)
+    return await run_fetch(_download, timeout=_DOWNLOAD_TIMEOUT, discard=_remove_download, pool=AUDIO_FETCHES)
 
 
 async def download_youtube_audio(video_id: str) -> Path:
@@ -190,8 +251,4 @@ async def transcribe_url(url: str, platform: str = "unknown") -> dict:
         result["source"] = f"{platform}_groq_whisper"
         return result
     finally:
-        try:
-            audio_path.unlink(missing_ok=True)
-            audio_path.parent.rmdir()
-        except OSError:
-            pass
+        _remove_download(audio_path)
