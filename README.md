@@ -72,6 +72,8 @@ Provider variable names:
 - `PM_VIREONIX_ENABLED=true` enables the optional keyless pilot described above.
 - `PM_GROQ_ANALYSIS_ENABLED=true` and a separate `PM_GROQ_ANALYSIS_KEY` enable explicit selection of Groq GPT-OSS 20B for texts up to 5,500 UTF-8 bytes. The transcription key does not enable this option.
 - `PM_LLM_MODEL`: optional model selection.
+- `YT_PROXY_URL`: optional outbound proxy (for example `socks5://host:1080` or `http://host:8080`) for every yt-dlp subtitle and audio request, useful when YouTube rate-limits datacenter IPs. Falls back to `IG_PROXY_URL` when unset; with neither set, yt-dlp connects directly. The URL may contain credentials, so it is never logged and is masked in yt-dlp error messages.
+- `IG_PROXY_URL`: fallback proxy for yt-dlp when `YT_PROXY_URL` is not set.
 
 The application starts without provider keys. With an existing JSON backup, you can use Library import, Quiz and export without AI providers; new analyses require an enabled provider. Server audio transcription returns `503 GROQ_UNAVAILABLE` when Groq is not configured, before creating a temporary audio file or an HTTP client. Browser Whisper may download external model files, so it is not an offline guarantee.
 
