@@ -20,6 +20,7 @@ src/**
 !src/podmemory/schemas/short_summary.py
 !src/podmemory/schemas/analysis.py
 !src/podmemory/services/__init__.py
+!src/podmemory/services/readiness.py
 !src/podmemory/services/vireonix.py
 !src/podmemory/services/groq_analysis.py
 !src/podmemory/services/analyzer.py

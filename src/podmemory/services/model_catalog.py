@@ -60,6 +60,18 @@ async def fetch_free_models() -> list[dict]:
             return _models_cache
 
 
+def cached_free_models() -> list[dict]:
+    """The catalog as last read, without a request. Empty if it could not be read."""
+    return _models_cache or []
+
+
+def preselected_model(models: list[dict], configured: str, reserved: set[str]) -> str:
+    """What the page preselects: the configured model if listed, else the first listed."""
+    default = configured if configured not in reserved else ""
+    listed = [entry["id"] for entry in models if entry["id"] not in reserved]
+    return listed[0] if listed and default not in listed else default
+
+
 async def filter_allowed_models(models: list[str], default: str) -> list[str]:
     """Keep the operator default and models in the fresh public catalog."""
     free_ids = (

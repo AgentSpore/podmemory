@@ -2,6 +2,15 @@
 
 All notable changes to PodMemory are documented here.
 
+## Unreleased
+
+### Added
+- `GET /ready` reports whether the analysis providers can produce a result; `/health` still checks the process only. A visitor's own OpenRouter model choice (neither configured nor preselected by the page) affects it only through account errors (401, 402).
+- One log line per analysis with its outcome and provider, without visitor data.
+
+### Changed
+- For analysis requests, provider response bodies and transport error messages no longer reach the logs; the status code or error type does.
+
 ## v0.4.0 (2026-03-30)
 
 ### Added
