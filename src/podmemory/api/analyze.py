@@ -17,7 +17,7 @@ from sse_starlette.sse import EventSourceResponse
 from starlette.types import Receive, Scope, Send
 
 from ..core.config import settings
-from ..schemas.analysis import VIREONIX_CHOICE, AnalyzeRequest, AnalysisResponse, AnkiExportRequest
+from ..schemas.analysis import LLM7_PREFIX, VIREONIX_CHOICE, AnalyzeRequest, AnalysisResponse, AnkiExportRequest
 from ..services.analyzer import GROQ_CHOICE, analyze_transcript, AnalysisError
 from ..services.model_catalog import fetch_free_models
 from ..services.transcript import (
@@ -130,8 +130,13 @@ async def _router_models(extra: bool) -> tuple[list[dict], str]:
     reserved = {GROQ_CHOICE, VIREONIX_CHOICE}
     models = []
     if not extra or settings.openrouter_api_key:
-        models = [m for m in await fetch_free_models() if m["id"] not in reserved]
-    default = settings.llm_model if settings.llm_model not in reserved else ""
+        models = [
+            m for m in await fetch_free_models()
+            if m["id"] not in reserved and not m["id"].startswith(LLM7_PREFIX)
+        ]
+    default = settings.llm_model
+    if default in reserved or default.startswith(LLM7_PREFIX):
+        default = ""
     free_ids = {m["id"] for m in models}
     if default not in free_ids and models:
         default = models[0]["id"]
@@ -143,7 +148,8 @@ async def _router_models(extra: bool) -> tuple[list[dict], str]:
 @router.get("/config")
 async def get_config():
     groq = settings.groq_analysis_available
-    extra = groq or settings.vireonix_enabled
+    llm7_models = settings.llm7_allowed_models
+    extra = groq or settings.vireonix_enabled or bool(llm7_models)
     models, default = await _router_models(extra)
     if extra and not models:
         # Browsers select the first option even without a selected attribute.
@@ -153,6 +159,8 @@ async def get_config():
         models.append({"id": VIREONIX_CHOICE, "name": "Vireonix Auto"})
     if groq:
         models.append({"id": GROQ_CHOICE, "name": "Groq · GPT-OSS 20B (short texts)"})
+    for name in llm7_models:
+        models.append({"id": LLM7_PREFIX + name, "name": f"LLM7 · {name}"})
     return {
         "default_model": default,
         "models": models,

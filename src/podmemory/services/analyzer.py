@@ -12,8 +12,8 @@ import httpx
 from loguru import logger
 
 from ..core.config import settings
-from ..schemas.analysis import VIREONIX_CHOICE
-from . import groq_analysis, vireonix
+from ..schemas.analysis import LLM7_PREFIX, VIREONIX_CHOICE
+from . import groq_analysis, llm7, vireonix
 from .transcript import Transcript
 from .model_catalog import filter_allowed_models
 
@@ -96,8 +96,8 @@ class ProviderAccessError(AnalysisError):
 
 
 def _cache_key(text: str, model: str) -> str:
-    h = hashlib.md5(f"{model}:{text[:5000]}".encode()).hexdigest()
-    return h
+    """Whole text and full model id (provider prefix included): distinct inputs never share a result."""
+    return hashlib.sha256(json.dumps([model, text]).encode()).hexdigest()
 
 
 def _cache_get(key: str) -> dict | None:
@@ -270,6 +270,25 @@ async def _analyze_groq(transcript: Transcript, source_type: str) -> dict:
     return _parse_llm_response(content, GROQ_CHOICE, transcript, source_type)
 
 
+async def _analyze_llm7(transcript: Transcript, model: str, source_type: str) -> dict:
+    name = model.removeprefix(LLM7_PREFIX)
+    if name not in settings.llm7_allowed_models:
+        raise AnalysisError("LLM7 model is not enabled.")
+    ck = _cache_key(transcript.text, model)
+    cached = _cache_get(ck)
+    if cached:
+        return cached
+    try:
+        content = await llm7.analyze(transcript.text, settings.llm7_token, name)
+    except llm7.LLM7Error as exc:
+        error = AnalysisError(f"LLM7 analysis failed: {type(exc).__name__}")
+        error.public_message = exc.public_message
+        raise error from None
+    result = _parse_llm_response(content, model, transcript, source_type)
+    _cache_put(ck, result)
+    return result
+
+
 async def analyze_transcript(transcript: Transcript, model: str = "", source_type: str = "") -> dict:
     """Analyze content. source_type: 'video' (default), 'article', 'pdf', 'text'."""
     if not source_type:
@@ -281,9 +300,11 @@ async def analyze_transcript(transcript: Transcript, model: str = "", source_typ
         return await _analyze_vireonix(transcript, source_type)
     if model == GROQ_CHOICE:
         return await _analyze_groq(transcript, source_type)
+    if model.startswith(LLM7_PREFIX):
+        return await _analyze_llm7(transcript, model, source_type)
 
     used_model = model or settings.llm_model
-    if used_model in {GROQ_CHOICE, VIREONIX_CHOICE}:
+    if used_model in {GROQ_CHOICE, VIREONIX_CHOICE} or used_model.startswith(LLM7_PREFIX):
         raise AnalysisError("Provider requires explicit selection.")
     if not await filter_allowed_models([used_model], settings.llm_model):
         raise AnalysisError("Model is not available.")

@@ -22,6 +22,7 @@ src/**
 !src/podmemory/services/__init__.py
 !src/podmemory/services/vireonix.py
 !src/podmemory/services/groq_analysis.py
+!src/podmemory/services/llm7.py
 !src/podmemory/services/analyzer.py
 !src/podmemory/services/model_catalog.py
 !src/podmemory/services/audio_transcript.py

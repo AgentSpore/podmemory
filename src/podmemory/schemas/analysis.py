@@ -1,10 +1,12 @@
 from pydantic import BaseModel, StrictBool, model_validator
 
 VIREONIX_CHOICE = "vireonix:auto"
+LLM7_PREFIX = "llm7:"
 
 
 class AnalyzeRequest(BaseModel):
     vireonix_consent: StrictBool = False
+    llm7_consent: StrictBool = False
     url: str = ""
     text: str = ""
     model: str = ""
@@ -14,6 +16,10 @@ class AnalyzeRequest(BaseModel):
     def check_consent(self) -> "AnalyzeRequest":
         if self.vireonix_consent != (self.model == VIREONIX_CHOICE):
             raise ValueError("Vireonix requires explicit selection and consent.")
+        if self.llm7_consent != self.model.startswith(LLM7_PREFIX):
+            raise ValueError("LLM7 requires explicit selection and consent.")
+        if self.llm7_consent and self.url:
+            raise ValueError("LLM7 accepts extracted text only, not URLs.")
         return self
 
 

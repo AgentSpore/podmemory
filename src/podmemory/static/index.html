@@ -265,7 +265,7 @@ header {
   margin: 20px 0;
 }
 
-#vireonixNotice {
+#vireonixNotice, #llm7Notice {
   margin-bottom: 20px;
   padding: 14px;
   border: 2px solid var(--border);
@@ -274,9 +274,9 @@ header {
   font-size: 0.94rem;
   line-height: 1.5;
 }
-#vireonixNotice a { color: inherit; text-decoration: underline; }
-#vireonixNotice label { display: flex; gap: 10px; padding-top: 12px; cursor: pointer; }
-#vireonixConsent { flex: 0 0 20px; height: 20px; margin-top: 2px; }
+#vireonixNotice a, #llm7Notice a { color: inherit; text-decoration: underline; }
+#vireonixNotice label, #llm7Notice label { display: flex; gap: 10px; padding-top: 12px; cursor: pointer; }
+#vireonixConsent, #llm7Consent { flex: 0 0 20px; height: 20px; margin-top: 2px; }
 
 .model-select {
   flex: 1;
@@ -1047,6 +1047,15 @@ nav {
       </label>
     </div>
 
+    <div id="llm7Notice" hidden>
+      <p id="llm7Policy" data-i18n="llm7Only"></p>
+      <a href="https://llm7.io/privacy" target="_blank" rel="noopener noreferrer" data-i18n="llm7PrivacyLink"></a>
+      <label>
+        <input type="checkbox" id="llm7Consent" autocomplete="off" aria-describedby="llm7Policy">
+        <span data-i18n="sendToLLM7"></span>
+      </label>
+    </div>
+
     <button class="analyze-btn" id="analyzeBtn">
       <span class="btn-text" data-i18n="analyzeBtn">Analyze →</span>
       <span class="btn-loading"><span class="spinner"></span> <span data-i18n="analyzing">Extracting knowledge...</span></span>
@@ -1148,6 +1157,11 @@ const I18N = {
     privacyLink: 'Vireonix privacy policy',
     sendToVireonix: 'I agree to send this material to Vireonix for this analysis.',
     confirmSharing: 'Confirm sharing with Vireonix first.',
+    llm7Only: 'Your text is sent to LLM7 (llm7.io) for this analysis: only the extracted text, never files, audio or links. LLM7 may retain it as described in its policy.',
+    llm7PrivacyLink: 'LLM7 privacy policy',
+    sendToLLM7: 'I agree to send this text to LLM7 for this analysis.',
+    confirmLLM7: 'Confirm sharing with LLM7 first.',
+    llm7NoUrl: 'LLM7 analyzes pasted or extracted text only. Remove the link or choose another model.',
     chooseModel: 'Choose a model', groqShort: 'Groq · GPT-OSS 20B (short texts)',
     modelLabel: 'Model',
     analyzeBtn: 'Analyze \u2192',
@@ -1189,6 +1203,11 @@ const I18N = {
     privacyLink: 'Политика конфиденциальности Vireonix',
     sendToVireonix: 'Разрешаю отправить этот материал в Vireonix для текущего разбора.',
     confirmSharing: 'Подтвердите отправку в Vireonix.',
+    llm7Only: 'Для этого разбора текст отправляется в LLM7 (llm7.io): только извлечённый текст, без файлов, аудио и ссылок. LLM7 может хранить его согласно своей политике.',
+    llm7PrivacyLink: 'Политика конфиденциальности LLM7',
+    sendToLLM7: 'Разрешаю отправить этот текст в LLM7 для текущего разбора.',
+    confirmLLM7: 'Подтвердите отправку в LLM7.',
+    llm7NoUrl: 'LLM7 разбирает только вставленный или извлечённый текст. Уберите ссылку или выберите другую модель.',
     chooseModel: 'Выберите модель', groqShort: 'Groq · GPT-OSS 20B (короткий текст)',
     modelLabel: '\u041c\u043e\u0434\u0435\u043b\u044c',
     analyzeBtn: '\u0410\u043d\u0430\u043b\u0438\u0437\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u2192',
@@ -1230,6 +1249,11 @@ const I18N = {
     privacyLink: 'Vireonix 隐私政策',
     sendToVireonix: '我同意将此材料发送给 Vireonix 进行本次分析。',
     confirmSharing: '请先确认发送至 Vireonix。',
+    llm7Only: '本次分析会将文本发送至 LLM7 (llm7.io)：仅发送提取的文本，不发送文件、音频或链接。LLM7 可能按其政策保存该文本。',
+    llm7PrivacyLink: 'LLM7 隐私政策',
+    sendToLLM7: '我同意将此文本发送给 LLM7 进行本次分析。',
+    confirmLLM7: '请先确认发送至 LLM7。',
+    llm7NoUrl: 'LLM7 仅分析粘贴或提取的文本。请移除链接或选择其他模型。',
     chooseModel: '请选择模型', groqShort: 'Groq · GPT-OSS 20B（短文本）',
     modelLabel: '\u6a21\u578b',
     analyzeBtn: '\u5206\u6790 \u2192',
@@ -1326,12 +1350,16 @@ function switchTab(tab) {
 const keylessModel = 'vireonix:auto';
 const modelPicker = document.getElementById('modelSelect');
 const sharing = document.getElementById('vireonixConsent');
+const llm7Sharing = document.getElementById('llm7Consent');
+const isLLM7 = model => model.startsWith('llm7:');
 let materialVersion = 0;
 
 function resetSharing() {
   materialVersion++;
   sharing.checked = false;
+  llm7Sharing.checked = false;
   document.getElementById('vireonixNotice').hidden = modelPicker.value !== keylessModel;
+  document.getElementById('llm7Notice').hidden = !isLLM7(modelPicker.value);
 }
 modelPicker.addEventListener('change', resetSharing);
 window.addEventListener('pageshow', resetSharing);
@@ -1339,7 +1367,20 @@ document.addEventListener('input', event => {
   if (event.target.matches('#urlInput, .chapter-cb')) resetSharing();
 });
 
-function takeConsent(model) {
+function takeConsent(model, url = '') {
+  if (isLLM7(model)) {
+    if (url) {
+      toast(t('llm7NoUrl'), 'error');
+      return null;
+    }
+    if (!llm7Sharing.checked) {
+      llm7Sharing.focus();
+      toast(t('confirmLLM7'), 'error');
+      return null;
+    }
+    llm7Sharing.checked = false;
+    return { llm7_consent: true };
+  }
   if (model !== keylessModel) return {};
   if (!sharing.checked) {
     sharing.focus();
@@ -1636,14 +1677,17 @@ async function readRetryStream(reader, onEvent) {
 }
 
 async function analyze(bookText = '') {
-  const url = bookText ? '' : document.getElementById('urlInput').value.trim();
-  let text = bookText.trim();
+  const input = bookText ? '' : document.getElementById('urlInput').value.trim();
+  // A link has no spaces and starts with a scheme or looks like a host name; anything else is pasted text.
+  const isLink = /^(https?:\/\/|www\.)\S+$/i.test(input) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(input);
+  const url = isLink ? input : '';
+  let text = bookText.trim() || (url ? '' : input);
   const model = document.getElementById('modelSelect').value;
   if (!model) return toast(t('chooseModel'), 'error');
-  const consent = takeConsent(model);
+  const consent = takeConsent(model, url);
   if (!consent) return;
   const version = materialVersion;
-  if (url || bookText) {
+  if (input || bookText) {
     window._bookChapters = null;
     document.getElementById('chapterPicker').innerHTML = '';
     uploadedFile = null;
@@ -1691,6 +1735,7 @@ async function analyze(bookText = '') {
   }
 
   if (consent.vireonix_consent && materialVersion !== version) return toast(t('confirmSharing'), 'error');
+  if (consent.llm7_consent && materialVersion !== version) return toast(t('confirmLLM7'), 'error');
   if (!url && !text) return toast(t('pastePrompt'), 'error');
 
   const btn = document.getElementById('analyzeBtn');
@@ -1781,6 +1826,9 @@ async function analyze(bookText = '') {
 
           if (consent.vireonix_consent && (!text || materialVersion !== version)) {
             throw new Error(t('confirmSharing'));
+          }
+          if (consent.llm7_consent && (!text || materialVersion !== version)) {
+            throw new Error(t('confirmLLM7'));
           }
           // Re-analyze with transcribed text
           const reResp = await fetch('/api/analyze-stream', {
