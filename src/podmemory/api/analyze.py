@@ -19,7 +19,7 @@ from starlette.types import Receive, Scope, Send
 from ..core.config import settings
 from ..schemas.analysis import VIREONIX_CHOICE, AnalyzeRequest, AnalysisResponse, AnkiExportRequest
 from ..services.analyzer import GROQ_CHOICE, analyze_transcript, AnalysisError
-from ..services.model_catalog import fetch_free_models
+from ..services.model_catalog import fetch_free_models, preselected_model
 from ..services.transcript import (
     detect_platform,
     get_youtube_transcript,
@@ -131,10 +131,7 @@ async def _router_models(extra: bool) -> tuple[list[dict], str]:
     models = []
     if not extra or settings.openrouter_api_key:
         models = [m for m in await fetch_free_models() if m["id"] not in reserved]
-    default = settings.llm_model if settings.llm_model not in reserved else ""
-    free_ids = {m["id"] for m in models}
-    if default not in free_ids and models:
-        default = models[0]["id"]
+    default = preselected_model(models, settings.llm_model, reserved)
     if not models and default and settings.openrouter_api_key:
         models.append({"id": default, "name": f"OpenRouter · {default}"})
     return models, default

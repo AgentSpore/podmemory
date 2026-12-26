@@ -16,9 +16,10 @@ from ..core.config import settings
 from ..schemas.analysis import VIREONIX_CHOICE
 from . import groq_analysis, readiness, vireonix
 from .transcript import Transcript
-from .model_catalog import filter_allowed_models
+from .model_catalog import cached_free_models, filter_allowed_models, preselected_model
 
 GROQ_CHOICE = "groq:openai/gpt-oss-20b"
+_ACCOUNT_STATUSES = (401, 402)  # Our key or balance, whichever model was asked.
 
 _VIDEO_PROMPT = """You are PodMemory — an expert knowledge extraction AI.
 Your job: take a video transcript and extract maximum learning value from it.
@@ -187,7 +188,7 @@ async def _call_llm(model: str, messages: list[dict]) -> str:
             raise _status_error(resp.status_code)
 
         body = resp.json()
-        error = body.get("error")
+        error = body.get("error") or body["choices"][0].get("error")
         if error:
             code = error.get("code") if isinstance(error, dict) else None
             if isinstance(code, int):
@@ -297,32 +298,38 @@ async def _analyze_groq(transcript: Transcript, source_type: str) -> dict:
     return _parse_llm_response(content, GROQ_CHOICE, transcript, source_type)
 
 
-def _counts_against(exc: AnalysisError, provider: str, own_model: bool) -> bool:
-    """401 and 402 concern our account. 403 may be moderation of the visitor's text."""
-    if provider != "openrouter":
+def _is_our_model(model: str) -> bool:
+    """Configured or preselected by the page, as opposed to a visitor's own pick."""
+    reserved = {GROQ_CHOICE, VIREONIX_CHOICE}
+    preselected = preselected_model(cached_free_models(), settings.llm_model, reserved)
+    return (model or settings.llm_model) in (settings.llm_model, preselected)
+
+
+def _counts_against(exc: AnalysisError, provider: str, model: str) -> bool:
+    """A visitor picks OpenRouter's model. 403 may be moderation of the visitor's text."""
+    if provider != "openrouter" or exc.status in _ACCOUNT_STATUSES:
         return True
-    return exc.status in (401, 402) or (own_model and exc.status != 403)
+    return exc.status != 403 and _is_our_model(model)
 
 
 async def analyze_transcript(transcript: Transcript, model: str = "", source_type: str = "") -> dict:
     """Analyze content. source_type: 'video' (default), 'article', 'pdf', 'text'."""
     provider = {VIREONIX_CHOICE: "vireonix", GROQ_CHOICE: "groq"}.get(model, "openrouter")
-    # The visitor picks OpenRouter's model, so a broken pick must not mark us unready.
-    own = provider != "openrouter" or (model or settings.llm_model) == settings.llm_model
     try:
         result, cached = await _analyze(transcript, model, source_type)
     except asyncio.CancelledError:
         readiness.monitor.record("refused", provider)
         raise
     except AnalysisError as exc:
-        counted = _counts_against(exc, provider, own)
+        counted = _counts_against(exc, provider, model)
         readiness.monitor.record(exc.outcome, provider, counted=counted)
         raise
     if cached:
         # Says nothing about the provider now, so the failure streak stays as it is.
         logger.info("analysis outcome=ok provider=cache")
     else:
-        readiness.monitor.record("ok", provider, counted=own)
+        counted = provider != "openrouter" or _is_our_model(model)
+        readiness.monitor.record("ok", provider, counted=counted)
     return result
 
 
@@ -388,10 +395,21 @@ def _as_analysis_error(exc: Exception) -> AnalysisError:
     return AnalysisError(message, outcome=outcome)
 
 
+def _final_error(errors: list[AnalysisError]) -> AnalysisError:
+    """The last error for the visitor, carrying the verdict readiness should count.
+
+    That verdict is the requested model's, unless any attempt hit our account.
+    """
+    deciding = next((e for e in errors if e.status in _ACCOUNT_STATUSES), errors[0])
+    last = errors[-1]
+    last.outcome, last.status = deciding.outcome, deciding.status
+    return last
+
+
 async def _analyze_with_models(
     models_to_try: list[str], messages: list[dict], transcript: Transcript, source_type: str,
 ) -> dict:
-    last_error = None
+    errors: list[AnalysisError] = []
     allowed_fallbacks = []
     for i, m in enumerate(models_to_try):
         if i == 1:
@@ -410,10 +428,8 @@ async def _analyze_with_models(
         except ProviderAccessError:
             raise
         except (AnalysisError, json.JSONDecodeError, httpx.TimeoutException, Exception) as e:
-            last_error = _as_analysis_error(e)
+            errors.append(_as_analysis_error(e))
             if i < len(models_to_try) - 1:
-                logger.warning("Model {} failed: {} — trying next", m, last_error)
-                continue
-            raise last_error
+                logger.warning("Model {} failed: {} — trying next", m, errors[-1])
 
-    raise last_error or AnalysisError("All models failed")
+    raise _final_error(errors)

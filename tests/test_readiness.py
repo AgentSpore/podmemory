@@ -9,7 +9,7 @@ from loguru import logger
 
 from podmemory.core.config import settings
 from podmemory.schemas.analysis import VIREONIX_CHOICE
-from podmemory.services import analyzer, readiness, vireonix
+from podmemory.services import analyzer, model_catalog, readiness, vireonix
 from podmemory.services.analyzer import GROQ_CHOICE, AnalysisError
 from podmemory.services.transcript import from_user_paste
 
@@ -261,26 +261,6 @@ async def test_unusable_answer(wire, journal, model, body):
     assert any("outcome=bad_answer" in line for line in journal)
 
 
-@pytest.mark.parametrize("last, outcome", [(503, "provider_failed"), (400, "refused")])
-@pytest.mark.asyncio
-async def test_last_fallback_decides(wire, journal, monkeypatch, last, outcome):
-    async def all_allowed(models, default):
-        return models
-
-    monkeypatch.setattr(analyzer, "filter_allowed_models", all_allowed)
-    total = 1 + len(analyzer.FALLBACK_MODELS)
-
-    async def answer(client, request, **kwargs):
-        wire["calls"].append(request)
-        status = last if len(wire["calls"]) == total else 429 if last == 400 else 400
-        return httpx.Response(status, request=request, text="<html>error</html>" if status >= 429 else "{}")
-
-    monkeypatch.setattr(httpx.AsyncClient, "send", answer)
-    with pytest.raises(AnalysisError):
-        await analyzer.analyze_transcript(from_user_paste("sample"))
-    assert f"analysis outcome={outcome} provider=openrouter\n" in journal
-
-
 @pytest.mark.asyncio
 async def test_visitor_errors_are_not_failures(wire, journal, monkeypatch):
     with pytest.raises(AnalysisError):
@@ -434,3 +414,86 @@ async def test_probe_sends_the_keys_of_the_real_calls(monitor, wire, monkeypatch
     await analyzer.analyze_transcript(from_user_paste("sample"), GROQ_CHOICE)
     assert {r.headers["Authorization"] for r in wire["calls"]} <= probed
     assert "Bearer  groq_api_key " in probed
+
+
+@pytest.fixture
+def openrouter(monkeypatch):
+    """Answer each model by name over a public catalog of the given free models."""
+    state = {"free": ["aaa/free", "bbb/free", analyzer.FALLBACK_MODELS[1]], "answers": {}, "catalog": 0}
+    free = {"pricing": {"prompt": "0", "completion": "0"}}
+    free["architecture"] = {"output_modalities": ["text"]}
+
+    async def send(client, request, **kwargs):
+        if request.url.path == "/api/v1/models":
+            state["catalog"] += 1
+            data = [{"id": name, **free} for name in state["free"]]
+            return httpx.Response(200, request=request, json={"data": data})
+        if request.method == "GET":
+            return httpx.Response(200, request=request, json={})
+        model = json.loads(request.content)["model"]
+        status, body = state["answers"].get(model, (200, GOOD))
+        return httpx.Response(status, request=request, json=body)
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", send)
+    monkeypatch.setattr(model_catalog, "_models_cache", None)
+    monkeypatch.setattr(settings, "vireonix_enabled", False)
+    monkeypatch.setattr(settings, "groq_analysis_enabled", False)
+    return state
+
+
+@pytest.mark.parametrize("picked, ready", [(None, 503), ("bbb/free", 200)])
+def test_preselected_model_is_ours(client, openrouter, picked, ready):
+    failing = ("aaa/free", "bbb/free", analyzer.FALLBACK_MODELS[1])
+    openrouter["answers"] = {name: (429, {}) for name in failing}
+    preselected = client.get("/api/config").json()["default_model"]
+    assert preselected == "aaa/free" != DEFAULT
+    for number in range(3):
+        body = {"text": f"sample {number}", "model": picked or preselected}
+        assert client.post("/api/analyze", json=body).status_code == 502
+    assert client.get("/ready").status_code == ready
+    assert openrouter["catalog"] == 1
+
+
+def test_unreadable_catalog_leaves_only_the_configured_model(openrouter, monkeypatch):
+    monkeypatch.setattr(model_catalog, "_models_cache", [])
+    assert analyzer._is_our_model(DEFAULT) and analyzer._is_our_model("")
+    assert not analyzer._is_our_model("aaa/free")
+    assert not openrouter["catalog"]
+
+
+CUT_OFF = {"choices": [{"finish_reason": "error", "error": {"code": 502}, "message": {"content": ""}}]}
+UNUSABLE = {"choices": [{"message": {"content": "sorry"}}]}
+
+
+@pytest.mark.parametrize(
+    "first, fallback, outcome, ready",
+    [
+        ((503, {}), (403, {}), "provider_failed", False),
+        ((503, {}), (200, UNUSABLE), "provider_failed", False),
+        ((404, {}), (400, {}), "provider_failed", False),
+        ((200, UNUSABLE), (429, {}), "bad_answer", True),
+        ((403, {}), (404, {}), "provider_failed", True),
+        ((403, {}), (402, {}), "provider_failed", False),
+        ((503, {}), (401, {}), "provider_failed", False),
+        ((400, {}), (503, {}), "refused", True),
+        ((200, CUT_OFF), (200, UNUSABLE), "provider_failed", False),
+        ((503, {}), (200, GOOD), "ok", True),
+    ],
+)
+@pytest.mark.asyncio
+async def test_first_attempt_decides(monitor, openrouter, journal, first, fallback, outcome, ready):
+    openrouter["answers"] = {DEFAULT: first, analyzer.FALLBACK_MODELS[1]: fallback}
+    for number in range(3):
+        try:
+            await analyzer.analyze_transcript(from_user_paste(f"sample {number}"))
+        except AnalysisError:
+            assert outcome != "ok"
+    assert journal.count(f"analysis outcome={outcome} provider=openrouter\n") == 3
+    assert await monitor.ready() is ready
+
+
+@pytest.mark.asyncio
+async def test_visitor_still_gets_the_last_error(openrouter):
+    openrouter["answers"] = {DEFAULT: (503, {}), analyzer.FALLBACK_MODELS[1]: (400, {})}
+    with pytest.raises(AnalysisError, match="400"):
+        await analyzer.analyze_transcript(from_user_paste("sample"))
