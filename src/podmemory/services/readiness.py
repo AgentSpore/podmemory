@@ -33,9 +33,11 @@ class Readiness:
         self._probes_passed = False
         self._lock = asyncio.Lock()
 
-    def record(self, outcome: str, provider: str) -> None:
+    def record(self, outcome: str, provider: str, *, counted: bool = True) -> None:
         """Log one analysis. Only provider_failed counts and only ok resets the count."""
         logger.info("analysis outcome={} provider={}", outcome, provider)
+        if not counted:
+            return
         if outcome == "ok":
             self._failures.pop(provider, None)
         elif outcome == "provider_failed":
@@ -54,7 +56,7 @@ class Readiness:
     def _can_analyze(self) -> bool:
         """Local state of the enabled providers, never cached with the probes."""
         enabled = {
-            "openrouter": bool(settings.openrouter_api_key.strip()),
+            "openrouter": bool(settings.openrouter_api_key),
             "groq": settings.groq_analysis_enabled,
             "vireonix": settings.vireonix_enabled,
         }
@@ -67,8 +69,9 @@ class Readiness:
         )
 
     async def _probe_all(self) -> bool:
-        openrouter = settings.openrouter_api_key.strip()
-        transcription = settings.groq_api_key.strip()
+        # Exactly what the real calls send, so a key they cannot use fails here too.
+        openrouter = settings.openrouter_api_key
+        transcription = settings.groq_api_key
         if not (openrouter or settings.groq_analysis_enabled or settings.vireonix_enabled):
             logger.warning("readiness provider=none error=no_analysis_provider")
             return False

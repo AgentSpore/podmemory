@@ -54,7 +54,7 @@ class Throttled(Busy):
 
 def is_provider_fault(status: int) -> bool:
     """Tell a broken provider or credential apart from a rejected request."""
-    return status in (401, 403, 429) or status >= 500
+    return status in (401, 402, 403, 404, 408, 429) or status >= 500
 
 
 def _delay(header: str) -> float:

@@ -303,3 +303,134 @@ async def test_cache_hit_keeps_the_streak(monitor, wire, journal):
     await analyzer.analyze_transcript(text)
     assert "analysis outcome=ok provider=cache\n" in journal
     assert not await monitor.ready()
+
+
+DEFAULT, PICKED = settings.llm_model, "picked/free-model"
+ACCOUNT_AND_MODEL_FAULTS = [401, 402, 403, 404, 408, 429, 503]
+
+
+@pytest.fixture
+def catalog(monkeypatch):
+    async def all_allowed(models, default):
+        return models
+
+    monkeypatch.setattr(analyzer, "filter_allowed_models", all_allowed)
+
+
+async def fail_times(count, model=""):
+    for number in range(count):
+        with pytest.raises(AnalysisError):
+            await analyzer.analyze_transcript(from_user_paste(f"sample {number}"), model)
+
+
+@pytest.mark.parametrize("model", ["", GROQ_CHOICE, VIREONIX_CHOICE])
+@pytest.mark.parametrize("status", [402, 404, 408])
+@pytest.mark.asyncio
+async def test_dead_provider_turns_unready(monitor, wire, journal, catalog, model, status):
+    wire["status"] = status
+    await fail_times(3, model)
+    wire["status"] = 200
+    assert sum("outcome=provider_failed" in line for line in journal) == 3
+    assert not await monitor.ready()
+
+
+@pytest.mark.parametrize(
+    "status, counted",
+    [(status, status in (401, 402)) for status in ACCOUNT_AND_MODEL_FAULTS] + [(0, False)],
+)
+@pytest.mark.asyncio
+async def test_picked_model_counts_account_faults_only(
+    monitor, wire, journal, catalog, status, counted
+):
+    wire["status"] = status
+    await fail_times(3, PICKED)
+    wire["status"] = 200
+    assert sum("outcome=provider_failed provider=openrouter" in line for line in journal) == 3
+    assert await monitor.ready() is not counted
+
+
+@pytest.mark.parametrize("model", ["", DEFAULT])
+@pytest.mark.parametrize("status", [*ACCOUNT_AND_MODEL_FAULTS, 0])
+@pytest.mark.asyncio
+async def test_default_model_counts_all_but_moderation(monitor, wire, catalog, model, status):
+    wire["status"] = status
+    await fail_times(3, model)
+    wire["status"] = 200
+    assert await monitor.ready() is (status == 403)
+
+
+@pytest.mark.parametrize("model, cleared", [("", True), (PICKED, False)])
+@pytest.mark.asyncio
+async def test_only_default_success_clears(monitor, wire, catalog, model, cleared):
+    for _ in range(3):
+        monitor.record("provider_failed", "openrouter")
+    await analyzer.analyze_transcript(from_user_paste("sample"), model)
+    assert await monitor.ready() is cleared
+
+
+@pytest.mark.parametrize(
+    "code, outcome",
+    [(402, "provider_failed"), (502, "provider_failed"), (400, "refused"),
+     ("502", "bad_answer"), (None, "bad_answer")],
+)
+@pytest.mark.asyncio
+async def test_error_inside_200(wire, journal, catalog, code, outcome):
+    wire["body"] = {"error": {"code": code, "message": "private-marker"}}
+    with pytest.raises(AnalysisError) as caught:
+        await analyzer.analyze_transcript(from_user_paste("sample"))
+    assert f"analysis outcome={outcome} provider=openrouter\n" in journal
+    assert caught.value.public_message == "Analysis failed. Try a different model."
+    assert "private-marker" not in "".join(journal) + str(caught.value)
+
+
+@pytest.mark.parametrize("route", ["analyze", "analyze-stream", "analyze-chapter"])
+@pytest.mark.parametrize(
+    "status, public",
+    [
+        (400, "Analysis failed. Try a different model."),
+        (401, "Analysis is temporarily unavailable. Please try again later."),
+        (402, "Analysis failed. Try a different model."),
+    ],
+)
+def test_provider_body_stays_private(client, wire, journal, catalog, route, status, public):
+    wire.update(status=status, body={"error": {"message": "private-marker"}})
+    response = client.post("/api/" + route, json={"text": "visitor-text"})
+    assert public in response.text
+    assert f"({status})" in "".join(journal)
+    assert "private-marker" not in "".join(journal) + response.text
+
+
+def test_transport_error_text_stays_private():
+    error = analyzer._as_analysis_error(httpx.LocalProtocolError("Illegal header private-marker"))
+    assert "private-marker" not in str(error)
+    assert error.outcome == "provider_failed"
+
+
+@pytest.mark.parametrize("model", ["", GROQ_CHOICE, VIREONIX_CHOICE])
+@pytest.mark.asyncio
+async def test_cancelled_analysis_is_logged(monitor, journal, monkeypatch, catalog, model):
+    async def hang(client, request, **kwargs):
+        await asyncio.sleep(30)
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", hang)
+    for _ in range(3):
+        with pytest.raises(TimeoutError):
+            async with asyncio.timeout(0.02):
+                await analyzer.analyze_transcript(from_user_paste("sample"), model)
+    lines = [line for line in journal if line.startswith("analysis outcome=")]
+    name = {GROQ_CHOICE: "groq", VIREONIX_CHOICE: "vireonix"}.get(model, "openrouter")
+    assert lines == [f"analysis outcome=refused provider={name}\n"] * 3
+    assert not monitor._failures
+
+
+@pytest.mark.asyncio
+async def test_probe_sends_the_keys_of_the_real_calls(monitor, wire, monkeypatch, catalog):
+    for name in ("openrouter_api_key", "groq_api_key", "groq_analysis_key"):
+        monkeypatch.setattr(settings, name, f" {name} ")
+    await monitor.ready()
+    probed = {r.headers.get("Authorization") for r in wire["calls"]}
+    wire["calls"].clear()
+    await analyzer.analyze_transcript(from_user_paste("sample"))
+    await analyzer.analyze_transcript(from_user_paste("sample"), GROQ_CHOICE)
+    assert {r.headers["Authorization"] for r in wire["calls"]} <= probed
+    assert "Bearer  groq_api_key " in probed

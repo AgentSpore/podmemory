@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import re
@@ -87,7 +88,16 @@ _CACHE_TTL = 3600
 
 class AnalysisError(Exception):
     public_message = "Analysis failed. Try a different model."
-    outcome = "bad_answer"  # Or "provider_failed", "refused": see readiness.
+
+    def __init__(
+        self, message: str, *, outcome: str = "bad_answer",
+        status: int | None = None, public_message: str = "",
+    ) -> None:
+        super().__init__(message)
+        self.outcome = outcome  # Or "provider_failed", "refused": see readiness.
+        self.status = status  # The provider's status code, when it sent one.
+        if public_message:
+            self.public_message = public_message
 
 
 class ProviderAccessError(AnalysisError):
@@ -145,6 +155,12 @@ def smart_truncate(text: str, max_chars: int = 14000) -> str:
     return f"{head}\n\n[... {omitted} characters omitted ...]\n\n{tail}"
 
 
+def _status_error(code: int) -> AnalysisError:
+    """Keep the code only: the provider's body must not reach exceptions or logs."""
+    outcome = "provider_failed" if vireonix.is_provider_fault(code) else "refused"
+    return AnalysisError(f"LLM error ({code})", outcome=outcome, status=code)
+
+
 async def _call_llm(model: str, messages: list[dict]) -> str:
     async with httpx.AsyncClient(timeout=90) as client:
         resp = await client.post(
@@ -162,21 +178,22 @@ async def _call_llm(model: str, messages: list[dict]) -> str:
         )
 
         if resp.status_code == 401:
-            error = ProviderAccessError("Analysis provider rejected authorization (401).")
-            error.outcome = "provider_failed"
-            raise error
-        if vireonix.is_provider_fault(resp.status_code):
-            # The status decides: an error page need not be JSON.
-            error = AnalysisError(f"LLM error ({resp.status_code})")
-            error.outcome = "provider_failed"
-            raise error
+            raise ProviderAccessError(
+                "Analysis provider rejected authorization (401).",
+                outcome="provider_failed", status=401,
+            )
         if resp.status_code != 200:
-            err = resp.json().get("error", {}).get("message", resp.text[:200])
-            error = AnalysisError(f"LLM error ({resp.status_code}): {err}")
-            error.outcome = "refused"
-            raise error
+            # The status decides: an error page need not be JSON.
+            raise _status_error(resp.status_code)
 
-        return resp.json()["choices"][0]["message"]["content"]
+        body = resp.json()
+        error = body.get("error")
+        if error:
+            code = error.get("code") if isinstance(error, dict) else None
+            if isinstance(code, int):
+                raise _status_error(code)
+            raise AnalysisError("LLM error inside a 200 response")
+        return body["choices"][0]["message"]["content"]
 
 
 def _parse_llm_response(content: str, model: str, transcript: Transcript, source_type: str) -> dict:
@@ -258,47 +275,54 @@ Generate a comprehensive analysis with flashcards, vocabulary terms, and memorab
 
 async def _analyze_vireonix(transcript: Transcript, source_type: str) -> dict:
     if not settings.vireonix_enabled:
-        error = ProviderAccessError("Vireonix is disabled.")
-        error.outcome = "refused"
-        raise error
+        raise ProviderAccessError("Vireonix is disabled.", outcome="refused")
     try:
         content = await vireonix.analyze(transcript.text)
     except vireonix.Unavailable as exc:
-        error = AnalysisError("Vireonix analysis failed")
-        error.public_message = exc.public_message
-        error.outcome = exc.outcome
-        raise error from None
+        raise AnalysisError(
+            "Vireonix analysis failed", outcome=exc.outcome, public_message=exc.public_message
+        ) from None
     return _parse_llm_response(content, VIREONIX_CHOICE, transcript, source_type)
 
 
 async def _analyze_groq(transcript: Transcript, source_type: str) -> dict:
     if not settings.groq_analysis_available:
-        error = ProviderAccessError("Groq analysis is unavailable.")
-        error.outcome = "refused"
-        raise error
+        raise ProviderAccessError("Groq analysis is unavailable.", outcome="refused")
     try:
         content = await groq_analysis.analyze(transcript.text, settings.groq_analysis_key.strip())
     except groq_analysis.GroqError as exc:
-        error = AnalysisError("Groq analysis failed")
-        error.public_message = exc.public_message
-        error.outcome = exc.outcome
-        raise error from None
+        raise AnalysisError(
+            "Groq analysis failed", outcome=exc.outcome, public_message=exc.public_message
+        ) from None
     return _parse_llm_response(content, GROQ_CHOICE, transcript, source_type)
+
+
+def _counts_against(exc: AnalysisError, provider: str, own_model: bool) -> bool:
+    """401 and 402 concern our account. 403 may be moderation of the visitor's text."""
+    if provider != "openrouter":
+        return True
+    return exc.status in (401, 402) or (own_model and exc.status != 403)
 
 
 async def analyze_transcript(transcript: Transcript, model: str = "", source_type: str = "") -> dict:
     """Analyze content. source_type: 'video' (default), 'article', 'pdf', 'text'."""
     provider = {VIREONIX_CHOICE: "vireonix", GROQ_CHOICE: "groq"}.get(model, "openrouter")
+    # The visitor picks OpenRouter's model, so a broken pick must not mark us unready.
+    own = provider != "openrouter" or (model or settings.llm_model) == settings.llm_model
     try:
         result, cached = await _analyze(transcript, model, source_type)
+    except asyncio.CancelledError:
+        readiness.monitor.record("refused", provider)
+        raise
     except AnalysisError as exc:
-        readiness.monitor.record(exc.outcome, provider)
+        counted = _counts_against(exc, provider, own)
+        readiness.monitor.record(exc.outcome, provider, counted=counted)
         raise
     if cached:
         # Says nothing about the provider now, so the failure streak stays as it is.
         logger.info("analysis outcome=ok provider=cache")
     else:
-        readiness.monitor.record("ok", provider)
+        readiness.monitor.record("ok", provider, counted=own)
     return result
 
 
@@ -316,19 +340,14 @@ async def _analyze(transcript: Transcript, model: str, source_type: str) -> tupl
 
     used_model = model or settings.llm_model
     if used_model in {GROQ_CHOICE, VIREONIX_CHOICE}:
-        error = AnalysisError("Provider requires explicit selection.")
-        error.outcome = "refused"
-        raise error
+        raise AnalysisError("Provider requires explicit selection.", outcome="refused")
     if not await filter_allowed_models([used_model], settings.llm_model):
-        error = AnalysisError("Model is not available.")
-        error.outcome = "refused"
-        raise error
+        raise AnalysisError("Model is not available.", outcome="refused")
     if not settings.openrouter_api_key:
-        error = ProviderAccessError(
-            "No API key configured. Set PM_OPENROUTER_API_KEY or OPENROUTER_API_KEY."
+        raise ProviderAccessError(
+            "No API key configured. Set PM_OPENROUTER_API_KEY or OPENROUTER_API_KEY.",
+            outcome="refused",
         )
-        error.outcome = "refused"
-        raise error
 
     ck = _cache_key(transcript.text, used_model)
     cached = _cache_get(ck)
@@ -359,13 +378,14 @@ def _as_analysis_error(exc: Exception) -> AnalysisError:
         return exc
     if isinstance(exc, json.JSONDecodeError):
         return AnalysisError(f"Failed to parse LLM response as JSON: {exc}")
-    if isinstance(exc, httpx.TimeoutException):
-        error = AnalysisError("LLM request timed out.")
-    else:
-        error = AnalysisError(f"Failed to connect to AI: {exc}")
-    if isinstance(exc, httpx.HTTPError):
-        error.outcome = "provider_failed"
-    return error
+    # The type name only: a transport error message can quote the Authorization header.
+    message = (
+        "LLM request timed out."
+        if isinstance(exc, httpx.TimeoutException)
+        else f"Failed to connect to AI: {type(exc).__name__}"
+    )
+    outcome = "provider_failed" if isinstance(exc, httpx.HTTPError) else "bad_answer"
+    return AnalysisError(message, outcome=outcome)
 
 
 async def _analyze_with_models(
