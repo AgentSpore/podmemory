@@ -27,14 +27,34 @@ _PROMPT = (
 
 class Unavailable(Exception):
     public_message = "Vireonix is unavailable. Please try again later."
+    outcome = "provider_failed"
+
+
+class Rejected(Unavailable):
+    outcome = "refused"
+
+
+class BadAnswer(Unavailable):
+    outcome = "bad_answer"
 
 
 class TooLong(Unavailable):
     public_message = "Please choose a shorter text (up to 64,000 UTF-8 bytes)."
+    outcome = "refused"
 
 
 class Busy(Unavailable):
     public_message = "Vireonix is busy. Please try again later."
+    outcome = "refused"  # Our own queue or pause.
+
+
+class Throttled(Busy):
+    outcome = "provider_failed"
+
+
+def is_provider_fault(status: int) -> bool:
+    """Tell a broken provider or credential apart from a rejected request."""
+    return status in (401, 403, 429) or status >= 500
 
 
 def _delay(header: str) -> float:
@@ -64,6 +84,13 @@ class Budget:
         with self._lock:
             self._resume = max(self._resume, self._clock() + delay)
 
+    def available(self) -> bool:
+        """Whether a request could start, ignoring the two short-lived busy slots."""
+        with self._lock:
+            now = self._clock()
+            recent = sum(start > now - 3600 for start in self._starts)
+            return now >= self._resume and recent < 60
+
     @contextmanager
     def reserve(self) -> Generator[None, None, None]:
         with self._lock:
@@ -87,7 +114,7 @@ budget = Budget()
 async def analyze(text: str) -> str:
     try:
         if not text.strip():
-            raise Unavailable
+            raise Rejected
         if len(text.encode("utf-8")) > 64000:
             raise TooLong
         with budget.reserve():
@@ -110,19 +137,19 @@ async def analyze(text: str) -> str:
                     )
                     if response.status_code == 429:
                         budget.pause(response.headers.get("Retry-After", ""))
-                        raise Busy
+                        raise Throttled
         if response.status_code != 200:
-            raise Unavailable
+            raise Unavailable if is_provider_fault(response.status_code) else Rejected
         choice = response.json()["choices"][0]
         if choice["finish_reason"] != "stop":
-            raise Unavailable
+            raise BadAnswer
         return validate_summary(choice["message"]["content"])
+    except (TimeoutError, httpx.HTTPError):
+        raise Unavailable from None
     except (
-        TimeoutError,
-        httpx.HTTPError,
         ValueError,
         LookupError,
         TypeError,
         RecursionError,
     ):
-        raise Unavailable from None
+        raise BadAnswer from None

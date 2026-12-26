@@ -2,6 +2,12 @@
 
 All notable changes to PodMemory are documented here.
 
+## Unreleased
+
+### Added
+- `GET /ready` reports whether the analysis providers can produce a result; `/health` still checks the process only.
+- One log line per analysis with its outcome and provider, without visitor data.
+
 ## v0.4.0 (2026-03-30)
 
 ### Added

@@ -3,6 +3,7 @@
 import httpx
 
 from ..schemas.short_summary import ShortSummary, validate_summary
+from .vireonix import is_provider_fault
 
 _ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 _PROMPT = (
@@ -14,9 +15,18 @@ _PROMPT = (
 
 class GroqError(Exception):
     public_message = "Groq analysis is unavailable. Please try again later."
+    outcome = "provider_failed"
 
 
-class TooLongError(GroqError):
+class RejectedError(GroqError):
+    outcome = "refused"
+
+
+class BadAnswerError(GroqError):
+    outcome = "bad_answer"
+
+
+class TooLongError(RejectedError):
     public_message = (
         "Groq accepts up to 5,500 UTF-8 bytes here. Please choose a shorter text."
     )
@@ -34,18 +44,18 @@ _FORMAT = {
 
 def _validate(response: httpx.Response) -> str:
     if response.status_code != 200:
-        raise GroqError
+        raise GroqError if is_provider_fault(response.status_code) else RejectedError
     choice = response.json()["choices"][0]
     content = choice["message"]["content"]
     if choice.get("finish_reason", "stop") != "stop" or not isinstance(content, str):
-        raise GroqError
+        raise BadAnswerError
     return validate_summary(content)
 
 
 async def analyze(text: str, api_key: str) -> str:
     """Return only validated JSON. Keep request and response data out of errors."""
     if not text.strip() or not api_key.strip():
-        raise GroqError
+        raise RejectedError
     try:
         if len(text.encode("utf-8")) > 5500:
             raise TooLongError
@@ -67,5 +77,7 @@ async def analyze(text: str, api_key: str) -> str:
                 },
             )
         return _validate(response)
-    except (httpx.HTTPError, ValueError, LookupError, TypeError, RecursionError):
+    except httpx.HTTPError:
         raise GroqError from None
+    except (ValueError, LookupError, TypeError, RecursionError):
+        raise BadAnswerError from None
