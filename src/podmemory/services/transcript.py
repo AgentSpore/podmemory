@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from urllib.parse import parse_qs, urlparse
 
 from loguru import logger
 
@@ -30,16 +31,54 @@ class Transcript:
     language: str
 
 
+_YOUTUBE_HOSTS = frozenset(
+    {
+        "youtube.com",
+        "www.youtube.com",
+        "m.youtube.com",
+        "music.youtube.com",
+        "www.youtube-nocookie.com",
+        "youtu.be",
+    }
+)
+_YOUTUBE_VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}\Z")
+
+
+def _valid_youtube_video_id(value: str | None) -> str | None:
+    if value and _YOUTUBE_VIDEO_ID.fullmatch(value):
+        return value
+    return None
+
+
 def extract_youtube_id(url: str) -> str | None:
-    patterns = [
-        r"(?:v=|/v/|youtu\.be/)([a-zA-Z0-9_-]{11})",
-        r"(?:embed/)([a-zA-Z0-9_-]{11})",
-        r"(?:shorts/)([a-zA-Z0-9_-]{11})",
-    ]
-    for p in patterns:
-        m = re.search(p, url)
-        if m:
-            return m.group(1)
+    """Return the video ID for an allowed YouTube URL, otherwise ``None``.
+
+    Host matching is exact so look-alikes and other sites with a ``v`` query
+    parameter cannot be classified as YouTube URLs.
+    """
+    if not isinstance(url, str):
+        return None
+
+    parsed = urlparse(url.strip())
+    if parsed.scheme.lower() not in {"http", "https"}:
+        return None
+
+    hostname = (parsed.hostname or "").lower().rstrip(".")
+    if hostname not in _YOUTUBE_HOSTS:
+        return None
+
+    if hostname == "youtu.be":
+        video_id = parsed.path.lstrip("/").split("/", 1)[0]
+        return _valid_youtube_video_id(video_id)
+
+    query_ids = parse_qs(parsed.query).get("v", [])
+    if len(query_ids) == 1 and (video_id := _valid_youtube_video_id(query_ids[0])):
+        return video_id
+
+    path_parts = [part for part in parsed.path.split("/") if part]
+    if len(path_parts) >= 2 and path_parts[0] in {"embed", "shorts", "v"}:
+        return _valid_youtube_video_id(path_parts[1])
+
     return None
 
 
