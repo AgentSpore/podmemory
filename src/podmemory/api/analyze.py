@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, Response
 from loguru import logger
 from sse_starlette.sse import EventSourceResponse
 from starlette.types import Receive, Scope, Send
+from yt_dlp.utils import DownloadError
 
 from ..core.config import settings
 from ..schemas.analysis import VIREONIX_CHOICE, AnalyzeRequest, AnalysisResponse, AnkiExportRequest
@@ -317,7 +318,7 @@ async def _platform_transcript(url: str, platform: str) -> Transcript:
     except RuntimeError as e:
         logger.error("Transcription failed for {}: {}", platform, type(e).__name__)
         raise HTTPException(502, f"Failed to transcribe {platform} video")
-    except Exception as e:
+    except (DownloadError, OSError) as e:
         logger.error("Download failed for {}: {}", platform, type(e).__name__)
         raise HTTPException(502, _download_failure(e, platform))
     transcript = from_user_paste(result["text"], result.get("language", "unknown"))

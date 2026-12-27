@@ -164,9 +164,13 @@ def _read_epub_with_fallbacks(epub_data: bytes) -> tuple[epub.EpubBook, dict[str
     """Retain fallback metadata from the exact OPF selected by the locked EbookLib reader."""
     import io
 
-    reader = epub.EpubReader(io.BytesIO(epub_data))
-    book = reader.load()
-    reader.process()
+    try:
+        reader = epub.EpubReader(io.BytesIO(epub_data))
+        book = reader.load()
+        reader.process()
+    except ValueError as exc:
+        # The router shows ValueError text, and the parser's may quote the file.
+        raise ValueError("EPUB could not be read.") from exc
     # EbookLib drops fallback attributes when constructing EpubItem objects.
     manifest = reader.container.findall(
         "{http://www.idpf.org/2007/opf}manifest/{http://www.idpf.org/2007/opf}item"
@@ -197,11 +201,7 @@ def _epub_document(
 async def extract_from_epub(epub_data: bytes, filename: str = "book.epub") -> ExtractedText:
     """Extract text from EPUB with chapter-level structure."""
     def _extract() -> tuple[str, str, list[dict]]:
-        try:
-            book, fallbacks = _read_epub_with_fallbacks(epub_data)
-        except ValueError as exc:
-            # The router shows ValueError text, and the parser's may quote the file.
-            raise ValueError("EPUB could not be read.") from exc
+        book, fallbacks = _read_epub_with_fallbacks(epub_data)
         items = {item.get_id(): item for item in book.get_items()}
 
         # Metadata

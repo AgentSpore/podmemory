@@ -116,7 +116,7 @@ def test_unexpected_file_error(client, output, monkeypatch, kind):
 
 def test_epub_parser_text_is_not_returned(client, output, monkeypatch):
     failure = MagicMock(side_effect=ValueError("bodymarker"))
-    monkeypatch.setattr(text_extract, "_read_epub_with_fallbacks", failure)
+    monkeypatch.setattr(text_extract.epub, "EpubReader", failure)
     response = client.post("/api/extract-epub", files={"file": ("filemarker.epub", b"x")})
     assert response.status_code == 400
     assert_clean(response.text + output())
