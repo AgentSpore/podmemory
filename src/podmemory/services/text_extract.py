@@ -14,6 +14,7 @@ import logging
 import re
 from dataclasses import dataclass
 
+import pymupdf
 import trafilatura
 from bs4 import BeautifulSoup
 from ebooklib import epub
@@ -27,6 +28,9 @@ _ARTICLE_TIMEOUT = 45
 # These libraries log the address being fetched, which the visitor submitted.
 for _name in ("trafilatura", "urllib3", "htmldate", "courlan", "justext"):
     logging.getLogger(_name).setLevel(logging.CRITICAL + 1)
+# MuPDF prints what it could not parse, which quotes the uploaded file.
+pymupdf.TOOLS.mupdf_display_errors(False)
+pymupdf.TOOLS.mupdf_display_warnings(False)
 
 
 @dataclass
@@ -112,8 +116,6 @@ async def extract_from_url(url: str) -> ExtractedText:
 async def extract_from_pdf(pdf_data: bytes, filename: str = "document.pdf") -> ExtractedText:
     """Extract text from PDF via PyMuPDF."""
     def _extract():
-        import pymupdf
-
         try:
             doc = pymupdf.open(stream=pdf_data, filetype="pdf")
         except Exception as exc:

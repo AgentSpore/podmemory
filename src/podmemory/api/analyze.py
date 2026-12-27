@@ -15,7 +15,6 @@ from fastapi.responses import FileResponse, Response
 from loguru import logger
 from sse_starlette.sse import EventSourceResponse
 from starlette.types import Receive, Scope, Send
-from yt_dlp.utils import DownloadError
 
 from ..core.config import settings
 from ..schemas.analysis import VIREONIX_CHOICE, AnalyzeRequest, AnalysisResponse, AnkiExportRequest
@@ -35,6 +34,7 @@ from ..services.url_guard import FetchBusy, UnsafeURL, UnsupportedLink, check_ur
 router = APIRouter(prefix="/api", tags=["analysis"])
 
 _LINK_TIMEOUT = 30
+_LINK_CHECK_FAILED = "Could not check this link. Please try again."
 _yt_lock = asyncio.Lock()
 _yt_last_request: float = 0
 _YT_MIN_INTERVAL = 5
@@ -282,6 +282,9 @@ async def transcribe_audio(file: UploadFile = File(...)):
     except RuntimeError as e:
         logger.error("Transcription failed: {}", type(e).__name__)
         raise HTTPException(502, "Transcription failed")
+    except Exception as e:  # noqa: BLE001 - the text may quote the visitor's URL or file
+        logger.error("Transcription failed: {}", type(e).__name__)
+        raise HTTPException(502, "Transcription failed")
 
 
 async def _check_request_url(req: AnalyzeRequest) -> None:
@@ -304,6 +307,9 @@ async def _checked_request(req: AnalyzeRequest) -> AnalyzeRequest:
         raise HTTPException(400, str(e))
     except FetchBusy as e:
         raise HTTPException(503, str(e))
+    except Exception as e:  # noqa: BLE001 - the text may quote the visitor's URL or file
+        logger.error("Link check failed: {}", type(e).__name__)
+        raise HTTPException(502, _LINK_CHECK_FAILED)
     return req
 
 
@@ -318,7 +324,7 @@ async def _platform_transcript(url: str, platform: str) -> Transcript:
     except RuntimeError as e:
         logger.error("Transcription failed for {}: {}", platform, type(e).__name__)
         raise HTTPException(502, f"Failed to transcribe {platform} video")
-    except (DownloadError, OSError) as e:
+    except Exception as e:  # noqa: BLE001 - the text may quote the visitor's URL or file
         logger.error("Download failed for {}: {}", platform, type(e).__name__)
         raise HTTPException(502, _download_failure(e, platform))
     transcript = from_user_paste(result["text"], result.get("language", "unknown"))
@@ -419,6 +425,10 @@ async def _guarded_events(req: AnalyzeRequest, events: AsyncGenerator[str, None]
         await _check_request_url(req)
     except (UnsafeURL, FetchBusy) as e:
         yield _sse_event("error", 0, str(e))
+        return
+    except Exception as e:  # noqa: BLE001 - the text may quote the visitor's URL or file
+        logger.error("Link check failed: {}", type(e).__name__)
+        yield _sse_event("error", 0, _LINK_CHECK_FAILED)
         return
     # Closing the response must close the inner generator too: it owns the temp audio.
     async with aclosing(events):

@@ -156,7 +156,9 @@ def _read_transcription(resp: httpx.Response, model: str) -> dict:
     if not isinstance(data, dict):
         raise TranscriptionUnavailable("invalid JSON")
     text = data.get("text")
-    if not text or not str(text).strip():
+    if text is not None and not isinstance(text, str):
+        raise TranscriptionUnavailable("invalid JSON")
+    if not text or not text.strip():
         raise NoSpeechDetected("Empty transcription")
 
     logger.info("Transcribed with {} ({} chars)", model, len(text))
@@ -168,7 +170,11 @@ async def transcribe_with_groq(audio_data: bytes, filename: str = "audio.mp3") -
     if not settings.groq_api_key:
         raise TranscriptionUnavailable("NO_GROQ_KEY")
 
-    fd, tmp_path = tempfile.mkstemp(suffix=Path(filename).suffix or ".mp3")
+    # The name is the visitor's: only a plain extension reaches the temporary file.
+    suffix = Path(filename).suffix
+    if not re.fullmatch(r"\.[A-Za-z0-9]{1,8}", suffix):
+        suffix = ".mp3"
+    fd, tmp_path = tempfile.mkstemp(suffix=suffix)
     tmp = Path(tmp_path)
     try:
         os.write(fd, audio_data)
@@ -192,7 +198,7 @@ async def transcribe_with_groq(audio_data: bytes, filename: str = "audio.mp3") -
             return _read_transcription(resp, model)
 
         raise TranscriptionUnavailable("GROQ_RATE_LIMIT")
-    except httpx.HTTPError as error:
+    except (httpx.HTTPError, UnicodeError) as error:
         # The type only: the message can quote the Authorization header.
         raise TranscriptionUnavailable(type(error).__name__) from None
     finally:
