@@ -89,7 +89,7 @@ def test_analyze_reports_unavailable(client, unavailable, monkeypatch, audio):
     assert BODY not in response.text
 
 
-@pytest.mark.parametrize("payload", [{"text": ""}, {"text": "  "}, {}])
+@pytest.mark.parametrize("payload", [{"text": ""}, {"text": "  "}])
 def test_no_speech_is_an_error_without_fallback(client, audio, groq, payload):
     groq.return_value = httpx.Response(200, json=payload)
     last = stream(client)[-1]

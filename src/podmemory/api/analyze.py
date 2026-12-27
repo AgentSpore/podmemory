@@ -279,9 +279,6 @@ async def transcribe_audio(file: UploadFile = File(...)):
         logger.warning("Server transcription unavailable: {}", e)
         code = "GROQ_RATE_LIMIT" if str(e) == "GROQ_RATE_LIMIT" else "GROQ_UNAVAILABLE"
         raise HTTPException(503, code)
-    except RuntimeError as e:
-        logger.error("Transcription failed: {}", type(e).__name__)
-        raise HTTPException(502, "Transcription failed")
     except Exception as e:  # noqa: BLE001 - the text may quote the visitor's URL or file
         logger.error("Transcription failed: {}", type(e).__name__)
         raise HTTPException(502, "Transcription failed")

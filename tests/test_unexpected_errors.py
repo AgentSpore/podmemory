@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import httpx
+import pymupdf
 import pytest
 from loguru import logger
 
@@ -17,6 +18,7 @@ from tests.test_transcription_unavailable import URL, audio, groq, stream, uploa
 
 __all__ = ["audio", "groq"]
 MARKER = "urlmarker"
+SOURCE = Path(__file__).resolve().parents[1] / "src"
 
 
 @pytest.fixture
@@ -31,10 +33,9 @@ def test_access_log_hides_the_video_id():
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    source = Path(__file__).resolve().parents[1] / "src"
     server = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "podmemory.main:app", "--port", str(port)],
-        env={**os.environ, "PYTHONPATH": str(source)},
+        env={**os.environ, "PYTHONPATH": str(SOURCE)},
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
     try:
@@ -99,9 +100,9 @@ def test_rate_limit_on_both_models(client, audio, groq):
     audio_transcript.asyncio.sleep.assert_awaited()
 
 
-@pytest.mark.parametrize("text", [5, ["words"], {"a": 1}])
-def test_non_string_text_is_unavailable(client, audio, groq, text):
-    groq.return_value = httpx.Response(200, json={"text": text})
+@pytest.mark.parametrize("payload", [{"text": 5}, {"text": ["words"]}, {"text": None}, {}])
+def test_reply_without_text_is_unavailable(client, audio, groq, payload):
+    groq.return_value = httpx.Response(200, json=payload)
     assert upload(client).json() == {"detail": "GROQ_UNAVAILABLE"}
     assert stream(client)[-1]["stage"] == "groq_fallback"
 
@@ -114,14 +115,22 @@ def test_non_ascii_key_is_unavailable(client, monkeypatch, logs):
     assert "marker" not in logs()
 
 
-def test_broken_pdf_prints_nothing(client, capfd):
-    pymupdf = pytest.importorskip("pymupdf")
+def test_broken_pdf_prints_nothing(tmp_path):
     document = pymupdf.open()
     document.new_page().insert_text((50, 50), "A sentence of study material. " * 3)
     content = document[0].get_contents()[0]
     document.update_stream(content, document.xref_stream(content) + b"\nurlmarker\n")
-    data = document.tobytes()
-    response = client.post("/api/extract-pdf", files={"file": ("a.pdf", data)})
-    captured = capfd.readouterr()
-    assert response.status_code == 200
-    assert "MuPDF" not in captured.out + captured.err
+    document.save(tmp_path / "a.pdf")
+    # MuPDF keeps the stdout it was imported with, so capfd would see nothing here.
+    code = (
+        "import asyncio, pathlib, sys\n"
+        "from podmemory.services.text_extract import extract_from_pdf\n"
+        "asyncio.run(extract_from_pdf(pathlib.Path(sys.argv[1]).read_bytes()))\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(tmp_path / "a.pdf")],
+        env={**os.environ, "PYTHONPATH": str(SOURCE)}, capture_output=True, text=True, timeout=60,
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 0 and "Extracted PDF" in output
+    assert MARKER not in output

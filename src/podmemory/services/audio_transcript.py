@@ -156,9 +156,9 @@ def _read_transcription(resp: httpx.Response, model: str) -> dict:
     if not isinstance(data, dict):
         raise TranscriptionUnavailable("invalid JSON")
     text = data.get("text")
-    if text is not None and not isinstance(text, str):
-        raise TranscriptionUnavailable("invalid JSON")
-    if not text or not text.strip():
+    if not isinstance(text, str):
+        raise TranscriptionUnavailable("no text in the reply")
+    if not text.strip():
         raise NoSpeechDetected("Empty transcription")
 
     logger.info("Transcribed with {} ({} chars)", model, len(text))
