@@ -9,7 +9,11 @@ All notable changes to PodMemory are documented here.
 - One log line per analysis with its outcome and provider, without visitor data.
 
 ### Changed
-- For analysis requests, provider response bodies and transport error messages no longer reach the logs; the status code or error type does.
+- Logs no longer contain submitted links, video ids, titles, authors, file names, provider response bodies or download error messages; platform, sizes, counts, error type and status remain.
+
+### Fixed
+- A video without subtitles falls back to browser transcription when server transcription is unavailable for any reason, including a missing Groq key.
+- A failed audio download in `POST /api/analyze` returns 502 instead of 500.
 
 ## v0.4.0 (2026-03-30)
 

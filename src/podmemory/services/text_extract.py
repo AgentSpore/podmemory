@@ -10,6 +10,7 @@ Supported sources:
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 from dataclasses import dataclass
 
@@ -22,6 +23,10 @@ from .url_guard import run_fetch
 
 # Fetch and extraction together.
 _ARTICLE_TIMEOUT = 45
+
+# These libraries log the address being fetched, which the visitor submitted.
+for _name in ("trafilatura", "urllib3", "htmldate", "courlan", "justext"):
+    logging.getLogger(_name).setLevel(logging.CRITICAL + 1)
 
 
 @dataclass
@@ -90,7 +95,7 @@ async def extract_from_url(url: str) -> ExtractedText:
     chapters = _split_into_chapters(text)
     lang = "unknown"
 
-    logger.info("Extracted article: {} ({} chars, {} chapters)", title[:50] or url[:50], len(text), len(chapters))
+    logger.info("Extracted article: {} chars, {} chapters", len(text), len(chapters))
 
     return ExtractedText(
         text=text,
@@ -133,7 +138,7 @@ async def extract_from_pdf(pdf_data: bytes, filename: str = "document.pdf") -> E
 
     chapters = _split_into_chapters(text)
 
-    logger.info("Extracted PDF: {} ({} pages, {} chars, {} chapters)", filename, len(pages), len(text), len(chapters))
+    logger.info("Extracted PDF: {} pages, {} chars, {} chapters", len(pages), len(text), len(chapters))
 
     return ExtractedText(
         text=text,
@@ -192,7 +197,11 @@ def _epub_document(
 async def extract_from_epub(epub_data: bytes, filename: str = "book.epub") -> ExtractedText:
     """Extract text from EPUB with chapter-level structure."""
     def _extract() -> tuple[str, str, list[dict]]:
-        book, fallbacks = _read_epub_with_fallbacks(epub_data)
+        try:
+            book, fallbacks = _read_epub_with_fallbacks(epub_data)
+        except ValueError as exc:
+            # The router shows ValueError text, and the parser's may quote the file.
+            raise ValueError("EPUB could not be read.") from exc
         items = {item.get_id(): item for item in book.get_items()}
 
         # Metadata
@@ -239,10 +248,7 @@ async def extract_from_epub(epub_data: bytes, filename: str = "book.epub") -> Ex
     if not full_text or len(full_text) < 50:
         raise ValueError("EPUB contains no meaningful text.")
 
-    logger.info(
-        "Extracted EPUB: {} by {} ({} chars, {} chapters)",
-        title[:50], author[:30] or "unknown", len(full_text), len(chapters),
-    )
+    logger.info("Extracted EPUB: {} chars, {} chapters", len(full_text), len(chapters))
 
     return ExtractedText(
         text=full_text,

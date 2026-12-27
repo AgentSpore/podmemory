@@ -12,6 +12,7 @@ import pytest
 from podmemory.api import analyze
 from podmemory.main import app
 from podmemory.schemas.analysis import AnalyzeRequest
+from podmemory.services.audio_transcript import TranscriptionUnavailable
 from tests.test_audio_handoff import URL, audio_scope, events, receive_request
 
 
@@ -36,7 +37,7 @@ def tiny_audio(tmp_path, monkeypatch):
     monkeypatch.setattr(
         analyze,
         "transcribe_with_groq",
-        AsyncMock(side_effect=RuntimeError("GROQ_RATE_LIMIT")),
+        AsyncMock(side_effect=TranscriptionUnavailable("GROQ_RATE_LIMIT")),
     )
     monkeypatch.setattr(analyze, "analyze_transcript", AsyncMock())
     yield state

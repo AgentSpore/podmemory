@@ -47,6 +47,23 @@ _REWRITES = (
 )
 
 
+class TranscriptionUnavailable(RuntimeError):
+    """Server transcription cannot be used; the reason is safe to log and return."""
+
+
+class NoSpeechDetected(RuntimeError):
+    """The provider answered, but heard no words."""
+
+
+class _SilentLog:
+    """yt-dlp prints errors to stderr even with `quiet`, and they name the video."""
+
+    def debug(self, message: str) -> None:
+        pass
+
+    info = warning = error = debug
+
+
 def _has_extractor(url: str) -> bool:
     return any(ie.ie_key() != "Generic" and ie.suitable(url) for ie in gen_extractor_classes())
 
@@ -104,6 +121,7 @@ async def fetch_subtitles(url: str) -> dict | None:
     """
     def _fetch() -> dict | None:
         options = {"quiet": True, "skip_download": True, "writesubtitles": True, "allowed_extractors": _EXTRACTORS}
+        options["logger"] = _SilentLog()
         with yt_dlp.YoutubeDL(options) as ydl:
             info = ydl.extract_info(url, download=False)
 
@@ -127,10 +145,28 @@ async def fetch_subtitles(url: str) -> dict | None:
     return await run_fetch(_fetch, timeout=_SUBTITLES_TIMEOUT)
 
 
+def _read_transcription(resp: httpx.Response, model: str) -> dict:
+    # The body is never quoted: a provider error may repeat what was sent.
+    if resp.status_code != 200:
+        raise TranscriptionUnavailable(f"HTTP {resp.status_code}")
+    try:
+        data = resp.json()
+    except ValueError:
+        raise TranscriptionUnavailable("invalid JSON") from None
+    if not isinstance(data, dict):
+        raise TranscriptionUnavailable("invalid JSON")
+    text = data.get("text")
+    if not text or not str(text).strip():
+        raise NoSpeechDetected("Empty transcription")
+
+    logger.info("Transcribed with {} ({} chars)", model, len(text))
+    return {"text": text, "source": "groq_whisper", "language": data.get("language", "unknown")}
+
+
 async def transcribe_with_groq(audio_data: bytes, filename: str = "audio.mp3") -> dict:
     """Transcribe via Groq Whisper API. Cascades: turbo → v3 on 403/429/503."""
     if not settings.groq_api_key:
-        raise RuntimeError("NO_GROQ_KEY")
+        raise TranscriptionUnavailable("NO_GROQ_KEY")
 
     fd, tmp_path = tempfile.mkstemp(suffix=Path(filename).suffix or ".mp3")
     tmp = Path(tmp_path)
@@ -153,19 +189,12 @@ async def transcribe_with_groq(audio_data: bytes, filename: str = "audio.mp3") -
                 await asyncio.sleep(3)
                 continue
 
-            if resp.status_code != 200:
-                err = resp.json().get("error", {}).get("message", resp.text[:200])
-                raise RuntimeError(f"Groq error ({resp.status_code}): {err}")
+            return _read_transcription(resp, model)
 
-            data = resp.json()
-            text = data.get("text", "")
-            if not text:
-                raise RuntimeError("Empty transcription")
-
-            logger.info("Transcribed with {} ({} chars)", model, len(text))
-            return {"text": text, "source": "groq_whisper", "language": data.get("language", "unknown")}
-
-        raise RuntimeError("GROQ_RATE_LIMIT")
+        raise TranscriptionUnavailable("GROQ_RATE_LIMIT")
+    except httpx.HTTPError as error:
+        # The type only: the message can quote the Authorization header.
+        raise TranscriptionUnavailable(type(error).__name__) from None
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -187,6 +216,7 @@ async def download_audio(url: str) -> Path:
             "outtmpl": output_path,
             "quiet": True,
             "no_warnings": True,
+            "logger": _SilentLog(),
             "extract_flat": False,
             "socket_timeout": 30,
             # ffmpeg counts in microseconds.
@@ -234,9 +264,9 @@ async def transcribe_url(url: str, platform: str = "unknown") -> dict:
             logger.info("Got subtitles for {} ({} chars)", platform, len(subs["text"]))
             return subs
     except Exception as e:
-        logger.debug("Subtitle fetch failed for {}: {}", url, e)
+        logger.debug("Subtitle fetch failed for {}: {}", platform, type(e).__name__)
 
-    logger.info("No subtitles, downloading audio from {}: {}", platform, url)
+    logger.info("No subtitles, downloading audio from {}", platform)
     audio_path = await download_audio(url)
 
     try:

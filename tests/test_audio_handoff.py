@@ -10,6 +10,7 @@ import pytest
 from podmemory.api import analyze
 from podmemory.main import app
 from podmemory.schemas.analysis import AnalyzeRequest
+from podmemory.services.audio_transcript import TranscriptionUnavailable
 
 
 AUDIO = b"synthetic local audio bytes for the browser handoff"
@@ -46,11 +47,11 @@ def audio_source(tmp_path, monkeypatch):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("error", ["GROQ_RATE_LIMIT", "Forbidden: synthetic"])
+@pytest.mark.parametrize("error", ["GROQ_RATE_LIMIT", "HTTP 401"])
 async def test_fallback_audio_survives_completed_stream(
     audio_source, monkeypatch, error
 ):
-    transcribe = AsyncMock(side_effect=RuntimeError(error))
+    transcribe = AsyncMock(side_effect=TranscriptionUnavailable(error))
     monkeypatch.setattr(analyze, "transcribe_with_groq", transcribe)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
@@ -131,7 +132,7 @@ async def test_generator_close_respects_audio_owner(audio_source, monkeypatch, s
     monkeypatch.setattr(
         analyze,
         "transcribe_with_groq",
-        AsyncMock(side_effect=RuntimeError("GROQ_RATE_LIMIT")),
+        AsyncMock(side_effect=TranscriptionUnavailable("GROQ_RATE_LIMIT")),
     )
     response = await analyze.analyze_video_stream(AnalyzeRequest(url=URL))
     iterator = response.body_iterator
