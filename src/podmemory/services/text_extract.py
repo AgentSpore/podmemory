@@ -10,9 +10,11 @@ Supported sources:
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 from dataclasses import dataclass
 
+import pymupdf
 import trafilatura
 from bs4 import BeautifulSoup
 from ebooklib import epub
@@ -22,6 +24,13 @@ from .url_guard import run_fetch
 
 # Fetch and extraction together.
 _ARTICLE_TIMEOUT = 45
+
+# These libraries log the address being fetched, which the visitor submitted.
+for _name in ("trafilatura", "urllib3", "htmldate", "courlan", "justext"):
+    logging.getLogger(_name).setLevel(logging.CRITICAL + 1)
+# MuPDF prints what it could not parse, which quotes the uploaded file.
+pymupdf.TOOLS.mupdf_display_errors(False)
+pymupdf.TOOLS.mupdf_display_warnings(False)
 
 
 @dataclass
@@ -90,7 +99,7 @@ async def extract_from_url(url: str) -> ExtractedText:
     chapters = _split_into_chapters(text)
     lang = "unknown"
 
-    logger.info("Extracted article: {} ({} chars, {} chapters)", title[:50] or url[:50], len(text), len(chapters))
+    logger.info("Extracted article: {} chars, {} chapters", len(text), len(chapters))
 
     return ExtractedText(
         text=text,
@@ -107,8 +116,6 @@ async def extract_from_url(url: str) -> ExtractedText:
 async def extract_from_pdf(pdf_data: bytes, filename: str = "document.pdf") -> ExtractedText:
     """Extract text from PDF via PyMuPDF."""
     def _extract():
-        import pymupdf
-
         try:
             doc = pymupdf.open(stream=pdf_data, filetype="pdf")
         except Exception as exc:
@@ -133,7 +140,7 @@ async def extract_from_pdf(pdf_data: bytes, filename: str = "document.pdf") -> E
 
     chapters = _split_into_chapters(text)
 
-    logger.info("Extracted PDF: {} ({} pages, {} chars, {} chapters)", filename, len(pages), len(text), len(chapters))
+    logger.info("Extracted PDF: {} pages, {} chars, {} chapters", len(pages), len(text), len(chapters))
 
     return ExtractedText(
         text=text,
@@ -159,9 +166,13 @@ def _read_epub_with_fallbacks(epub_data: bytes) -> tuple[epub.EpubBook, dict[str
     """Retain fallback metadata from the exact OPF selected by the locked EbookLib reader."""
     import io
 
-    reader = epub.EpubReader(io.BytesIO(epub_data))
-    book = reader.load()
-    reader.process()
+    try:
+        reader = epub.EpubReader(io.BytesIO(epub_data))
+        book = reader.load()
+        reader.process()
+    except ValueError as exc:
+        # The router shows ValueError text, and the parser's may quote the file.
+        raise ValueError("EPUB could not be read.") from exc
     # EbookLib drops fallback attributes when constructing EpubItem objects.
     manifest = reader.container.findall(
         "{http://www.idpf.org/2007/opf}manifest/{http://www.idpf.org/2007/opf}item"
@@ -239,10 +250,7 @@ async def extract_from_epub(epub_data: bytes, filename: str = "book.epub") -> Ex
     if not full_text or len(full_text) < 50:
         raise ValueError("EPUB contains no meaningful text.")
 
-    logger.info(
-        "Extracted EPUB: {} by {} ({} chars, {} chapters)",
-        title[:50], author[:30] or "unknown", len(full_text), len(chapters),
-    )
+    logger.info("Extracted EPUB: {} chars, {} chapters", len(full_text), len(chapters))
 
     return ExtractedText(
         text=full_text,

@@ -98,7 +98,7 @@ async def get_youtube_transcript(url: str) -> Transcript:
                 "No subtitles found for this video. "
                 "Try uploading the audio/video file — it will be transcribed in your browser."
             )
-        raise ValueError(f"Could not get transcript: {msg[:150]}")
+        raise ValueError("Could not get transcript.")
 
     # Prefer manual transcripts, then auto-generated
     transcript_obj = None
@@ -113,7 +113,7 @@ async def get_youtube_transcript(url: str) -> Transcript:
                 lang = t.language_code
                 break
     except Exception as e:
-        logger.warning("Error iterating manual transcripts for {}: {}", video_id, e)
+        logger.warning("Error iterating manual transcripts: {}", type(e).__name__)
 
     if transcript_obj is None:
         try:
@@ -123,7 +123,7 @@ async def get_youtube_transcript(url: str) -> Transcript:
                 lang = t.language_code
                 break
         except Exception as e:
-            logger.warning("Error iterating auto transcripts for {}: {}", video_id, e)
+            logger.warning("Error iterating auto transcripts: {}", type(e).__name__)
 
     if transcript_obj is None:
         raise ValueError(

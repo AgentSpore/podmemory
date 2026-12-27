@@ -97,7 +97,7 @@ Transcript Errors (400/502)
   -> Transcript fetch failure: 400
 
 Groq Whisper Errors (502/503)
-  -> No GROQ_API_KEY: 503 GROQ_UNAVAILABLE
+  -> No GROQ_API_KEY, refusal, network failure or invalid reply: 503 GROQ_UNAVAILABLE
   -> Rate limited: 503 GROQ_RATE_LIMIT
   -> Empty file: 400
   -> File too large: 400

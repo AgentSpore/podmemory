@@ -1,3 +1,6 @@
+import logging
+import re
+
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
@@ -5,6 +8,20 @@ from pathlib import Path
 
 from .api.analyze import router as analyze_router
 from .services import readiness
+
+
+class _MaskVideoId(logging.Filter):
+    """The access log line carries the path, and this path names the visitor's video."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) > 2:
+            path = re.sub(r"(/api/youtube-audio/).+", r"\1***", str(args[2]))
+            record.args = (*args[:2], path, *args[3:])
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_MaskVideoId())
 
 app = FastAPI(title="PodMemory", version="0.1.0")
 app.include_router(analyze_router)

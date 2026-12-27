@@ -27,12 +27,14 @@ from ..services.transcript import (
     Transcript,
 )
 from ..services.audio_transcript import download_audio, fetch_subtitles, transcribe_with_groq, download_youtube_audio, transcribe_url, extractor_url
+from ..services.audio_transcript import NoSpeechDetected, TranscriptionUnavailable
 from ..services.text_extract import extract_from_url, extract_from_pdf, extract_from_epub
 from ..services.url_guard import FetchBusy, UnsafeURL, UnsupportedLink, check_url, run_fetch
 
 router = APIRouter(prefix="/api", tags=["analysis"])
 
 _LINK_TIMEOUT = 30
+_LINK_CHECK_FAILED = "Could not check this link. Please try again."
 _yt_lock = asyncio.Lock()
 _yt_last_request: float = 0
 _YT_MIN_INTERVAL = 5
@@ -182,7 +184,7 @@ async def get_youtube_audio(video_id: str):
     except FetchBusy as e:
         raise HTTPException(503, str(e))
     except Exception as e:
-        logger.error("YouTube audio download failed for {}: {}", video_id, e)
+        logger.error("YouTube audio download failed: {}", type(e).__name__)
         raise HTTPException(502, "Failed to download audio")
 
 
@@ -208,7 +210,7 @@ async def extract_pdf(file: UploadFile = File(...)):
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception as e:
-        logger.error("PDF extraction failed: {}", e)
+        logger.error("PDF extraction failed: {}", type(e).__name__)
         raise HTTPException(502, "Failed to extract PDF text")
 
 
@@ -241,7 +243,7 @@ async def extract_epub_file(file: UploadFile = File(...)):
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception as e:
-        logger.error("EPUB extraction failed: {}", e)
+        logger.error("EPUB extraction failed: {}", type(e).__name__)
         raise HTTPException(502, "Failed to extract EPUB text")
 
 
@@ -273,13 +275,12 @@ async def transcribe_audio(file: UploadFile = File(...)):
     try:
         result = await transcribe_with_groq(data, file.filename or "audio.mp3")
         return {"text": result["text"], "source": result["source"]}
-    except RuntimeError as e:
-        msg = str(e)
-        if msg == "NO_GROQ_KEY":
-            raise HTTPException(503, "GROQ_UNAVAILABLE")
-        if msg == "GROQ_RATE_LIMIT":
-            raise HTTPException(503, "GROQ_RATE_LIMIT")
-        logger.error("Transcription failed: {}", e)
+    except TranscriptionUnavailable as e:
+        logger.warning("Server transcription unavailable: {}", e)
+        code = "GROQ_RATE_LIMIT" if str(e) == "GROQ_RATE_LIMIT" else "GROQ_UNAVAILABLE"
+        raise HTTPException(503, code)
+    except Exception as e:  # noqa: BLE001 - the text may quote the visitor's URL or file
+        logger.error("Transcription failed: {}", type(e).__name__)
         raise HTTPException(502, "Transcription failed")
 
 
@@ -303,6 +304,9 @@ async def _checked_request(req: AnalyzeRequest) -> AnalyzeRequest:
         raise HTTPException(400, str(e))
     except FetchBusy as e:
         raise HTTPException(503, str(e))
+    except Exception as e:  # noqa: BLE001 - the text may quote the visitor's URL or file
+        logger.error("Link check failed: {}", type(e).__name__)
+        raise HTTPException(502, _LINK_CHECK_FAILED)
     return req
 
 
@@ -311,12 +315,15 @@ async def _platform_transcript(url: str, platform: str) -> Transcript:
         result = await transcribe_url(url, platform)
     except FetchBusy as e:
         raise HTTPException(503, str(e))
+    except TranscriptionUnavailable as e:
+        logger.warning("Server transcription unavailable for {}: {}", platform, e)
+        raise HTTPException(503, f"GROQ_UNAVAILABLE: {e}")
     except RuntimeError as e:
-        msg = str(e)
-        if msg in ("NO_GROQ_KEY", "GROQ_RATE_LIMIT"):
-            raise HTTPException(503, f"GROQ_UNAVAILABLE: {msg}")
-        logger.error("Transcription failed for {} ({}): {}", url, platform, e)
+        logger.error("Transcription failed for {}: {}", platform, type(e).__name__)
         raise HTTPException(502, f"Failed to transcribe {platform} video")
+    except Exception as e:  # noqa: BLE001 - the text may quote the visitor's URL or file
+        logger.error("Download failed for {}: {}", platform, type(e).__name__)
+        raise HTTPException(502, _download_failure(e, platform))
     transcript = from_user_paste(result["text"], result.get("language", "unknown"))
     transcript.source = result["source"]
     return transcript
@@ -347,7 +354,7 @@ async def analyze_video(req: AnalyzeRequest = Depends(_checked_request)):
         try:
             transcript = await get_youtube_transcript(req.url)
         except (ValueError, Exception) as e:
-            logger.warning("YouTube subtitles failed for {}: {}", req.url, e)
+            logger.warning("YouTube subtitles failed: {}", type(e).__name__)
             raise HTTPException(
                 400,
                 "NO_SUBTITLES: This video has no subtitles available. "
@@ -369,7 +376,7 @@ async def analyze_video(req: AnalyzeRequest = Depends(_checked_request)):
         except FetchBusy as e:
             raise HTTPException(503, str(e))
         except Exception as e:
-            logger.error("Article extraction failed for {}: {}", req.url, e)
+            logger.error("Article extraction failed: {}", type(e).__name__)
             raise HTTPException(502, "Failed to extract article text")
 
     elif req.text:
@@ -389,6 +396,19 @@ async def analyze_video(req: AnalyzeRequest = Depends(_checked_request)):
     return AnalysisResponse(**result)
 
 
+def _browser_handoff(audio_path: Path) -> tuple[bool, str]:
+    """Offer the audio for browser transcription: (ownership moved, event to send)."""
+    audio_id = _offer_temp_audio(audio_path)
+    if audio_id is None:
+        # Refusal must not retain bytes while a slow client holds this yield.
+        _remove_audio_file(audio_path)
+        return False, _sse_event("error", 0, "Browser transcription is busy. Please try again shortly.")
+    return True, _sse_event(
+        "groq_fallback", 45, "Server transcription unavailable. Switching to browser...",
+        {"audio_url": f"/api/temp-audio/{audio_id}"},
+    )
+
+
 def _sse_event(stage: str, progress: int, message: str, data: dict | None = None) -> str:
     payload = {"stage": stage, "progress": progress, "message": message}
     if data:
@@ -402,6 +422,10 @@ async def _guarded_events(req: AnalyzeRequest, events: AsyncGenerator[str, None]
         await _check_request_url(req)
     except (UnsafeURL, FetchBusy) as e:
         yield _sse_event("error", 0, str(e))
+        return
+    except Exception as e:  # noqa: BLE001 - the text may quote the visitor's URL or file
+        logger.error("Link check failed: {}", type(e).__name__)
+        yield _sse_event("error", 0, _LINK_CHECK_FAILED)
         return
     # Closing the response must close the inner generator too: it owns the temp audio.
     async with aclosing(events):
@@ -451,14 +475,14 @@ async def analyze_video_stream(req: AnalyzeRequest):
                         transcript = from_user_paste(subs["text"], subs.get("language", "unknown"))
                         transcript.source = subs["source"]
                 except Exception as e:
-                    logger.debug("Subtitle fetch failed: {}", e)
+                    logger.debug("Subtitle fetch failed: {}", type(e).__name__)
 
                 if not transcript:
                     yield _sse_event("downloading_audio", 15, f"No subtitles. Downloading audio from {platform}...")
                     try:
                         audio_path = await download_audio(req.url)
                     except Exception as e:
-                        logger.error("Download failed for {} ({}): {}", req.url, platform, e)
+                        logger.error("Download failed for {}: {}", platform, type(e).__name__)
                         yield _sse_event("error", 0, _download_failure(e, platform))
                         return
 
@@ -474,19 +498,17 @@ async def analyze_video_stream(req: AnalyzeRequest):
                         transcript = from_user_paste(result["text"], result.get("language", "unknown"))
                         transcript.source = result["source"]
                         yield _sse_event("transcription_ready", 60, f"Transcribed ({len(result['text'])} chars)")
+                    except TranscriptionUnavailable as e:
+                        logger.warning("Server transcription unavailable for {}: {}", platform, e)
+                        audio_transferred, event = _browser_handoff(audio_path)
+                        yield event
+                        return
+                    except NoSpeechDetected:
+                        yield _sse_event("error", 0, "No speech was found in this audio.")
+                        return
                     except RuntimeError as e:
-                        msg = str(e)
-                        if "GROQ_RATE_LIMIT" in msg or "Forbidden" in msg or "403" in msg:
-                            audio_id = _offer_temp_audio(audio_path)
-                            if audio_id is None:
-                                # Refusal must not retain bytes while a slow client holds this yield.
-                                _remove_audio_file(audio_path)
-                                yield _sse_event("error", 0, "Browser transcription is busy. Please try again shortly.")
-                                return
-                            audio_transferred = True
-                            yield _sse_event("groq_fallback", 45, "Server transcription unavailable. Switching to browser...", {"audio_url": f"/api/temp-audio/{audio_id}"})
-                            return
-                        yield _sse_event("error", 0, f"Transcription failed: {msg}")
+                        logger.error("Transcription failed for {}: {}", platform, type(e).__name__)
+                        yield _sse_event("error", 0, "Transcription failed. Please try again.")
                         return
                     finally:
                         if not audio_transferred:
@@ -505,7 +527,7 @@ async def analyze_video_stream(req: AnalyzeRequest):
                     yield _sse_event("error", 0, str(e))
                     return
                 except Exception as e:
-                    logger.error("Article extraction failed: {}", e)
+                    logger.error("Article extraction failed: {}", type(e).__name__)
                     yield _sse_event("error", 0, "Failed to extract article text")
                     return
 
@@ -534,7 +556,7 @@ async def analyze_video_stream(req: AnalyzeRequest):
             yield _sse_event("done", 100, "Analysis complete", result)
 
         except Exception as e:
-            logger.error("Stream error: {}", e)
+            logger.error("Stream error: {}", type(e).__name__)
             yield _sse_event("error", 0, "Internal error")
 
     return EventSourceResponse(_guarded_events(req, event_generator()))
