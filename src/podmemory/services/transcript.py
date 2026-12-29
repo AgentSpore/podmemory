@@ -31,22 +31,19 @@ class Transcript:
     language: str
 
 
-# Hosts that genuinely serve YouTube videos. Subdomains such as
-# ``www.``, ``m.`` and ``music.`` are accepted via the suffix check in
-# ``_is_youtube_host``, while lookalikes such as ``notyoutube.com`` or
-# ``youtube.com.evil.com`` are rejected.
-_YOUTUBE_HOSTS = frozenset({"youtube.com", "youtu.be", "youtube-nocookie.com"})
+# Explicit allowlist of genuine YouTube hosts and schemes.
+_YOUTUBE_HOSTS = frozenset(
+    {
+        "youtube.com",
+        "www.youtube.com",
+        "m.youtube.com",
+        "music.youtube.com",
+        "www.youtube-nocookie.com",
+        "youtu.be",
+    }
+)
+_ALLOWED_SCHEMES = frozenset({"http", "https"})
 _YOUTUBE_ID_RE = re.compile(r"[a-zA-Z0-9_-]{11}")
-
-
-def _is_youtube_host(host: str) -> bool:
-    return host in _YOUTUBE_HOSTS or any(
-        host.endswith(f".{base}") for base in _YOUTUBE_HOSTS
-    )
-
-
-def _is_short_host(host: str) -> bool:
-    return host == "youtu.be" or host.endswith(".youtu.be")
 
 
 def _valid_video_id(candidate: str | None) -> str | None:
@@ -58,33 +55,28 @@ def _valid_video_id(candidate: str | None) -> str | None:
 def extract_youtube_id(url: str) -> str | None:
     """Extract the 11-character video ID from a YouTube URL, or return None.
 
-    Only URLs whose host is a genuine YouTube host (``youtube.com``,
-    ``youtu.be``, ``youtube-nocookie.com`` or a subdomain of them) are
-    accepted, so lookalike URLs such as
-    ``https://example.com/watch?v=abcdefghijk`` are rejected.
+    Only HTTP/HTTPS URLs whose host is in ``_YOUTUBE_HOSTS`` are accepted, so
+    non-HTTP schemes and lookalike or unlisted hosts are rejected.
     """
     if not url:
         return None
 
     try:
         parsed = urlparse(url.strip())
-        host = parsed.hostname
-        if host is None:
-            # Scheme-less URL, e.g. "youtube.com/watch?v=..." or
-            # "youtu.be/...": re-parse as protocol-relative so the
-            # leading component is treated as the host.
-            parsed = urlparse("//" + url.strip().lstrip("/"))
-            host = parsed.hostname
     except ValueError:
         return None
 
+    if parsed.scheme.lower() not in _ALLOWED_SCHEMES:
+        return None
+
+    host = parsed.hostname
     if host is None:
         return None
     host = host.lower().rstrip(".")
-    if not _is_youtube_host(host):
+    if host not in _YOUTUBE_HOSTS:
         return None
 
-    # ``?v=<id>`` on any YouTube host (e.g. /watch?v=...).
+    # ``?v=<id>`` on any allowed YouTube host (e.g. /watch?v=...).
     for value in parse_qs(parsed.query).get("v", []):
         video_id = _valid_video_id(value)
         if video_id is not None:
@@ -94,7 +86,7 @@ def extract_youtube_id(url: str) -> str | None:
     if not segments:
         return None
 
-    if _is_short_host(host):
+    if host == "youtu.be":
         # youtu.be/<id>
         return _valid_video_id(segments[0])
 
