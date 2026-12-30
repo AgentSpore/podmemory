@@ -1880,6 +1880,27 @@ function saveToLibrary() {
   updateQuizBadge();
 }
 
+function ankiFilename(disposition) {
+  const header = disposition || '';
+  const encoded = header.match(/;\s*filename\*\s*=\s*utf-8'[^']*'([^;]*)/i);
+  const fallback = header.match(/;\s*filename\s*=\s*"([\x20-\x7e]*?)"\s*(?:;|$)/i);
+  let title;
+  if (encoded) {
+    try {
+      title = decodeURIComponent(encoded[1].trim());
+    } catch {
+      // A malformed extended parameter can still have a usable ASCII fallback.
+    }
+  }
+  for (const name of [title, fallback?.[1]]) {
+    if (!name || /[\\/:*?"<>|\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/.test(name)) continue;
+    const stem = name.trim().replace(/(?:\.apkg)+$/i, '').trim();
+    if (!stem || /^[.]|[.]$|^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(stem)) continue;
+    return stem + '.apkg';
+  }
+  return 'podmemory.apkg';
+}
+
 async function exportAnki() {
   if (!currentAnalysis?.flashcards?.length) return toast('No flashcards to export', 'error');
   try {
@@ -1892,7 +1913,7 @@ async function exportAnki() {
     const blob = await resp.blob();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = resp.headers.get('Content-Disposition')?.match(/filename="(.+)"/)?.[1] || 'podmemory.apkg';
+    a.download = ankiFilename(resp.headers.get('Content-Disposition'));
     a.click();
     URL.revokeObjectURL(a.href);
     toast('Anki deck exported!', 'success');
