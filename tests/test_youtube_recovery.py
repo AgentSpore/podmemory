@@ -199,3 +199,40 @@ def test_browser_can_claim_audio_once(client, captions, audio, monkeypatch):
 )
 def test_unrelated_hosts_never_become_youtube_downloads(url):
     assert extract_youtube_id(url) is None
+
+
+@pytest.mark.parametrize("route", ["analyze", "analyze-stream"])
+def test_unreadable_track_never_sends_audio(
+    route, client, captions, audio, monkeypatch
+):
+    from podmemory.services import audio_transcript as media
+
+    downloader = MagicMock()
+    downloader.return_value.__enter__.return_value.extract_info.return_value = {
+        "subtitles": {"en": [{"ext": "vtt", "url": "https://example.org/en.vtt"}]}
+    }
+    monkeypatch.setattr(media.yt_dlp, "YoutubeDL", downloader)
+    monkeypatch.setattr(
+        media, "fetch_response", lambda *a, **kw: SimpleNamespace(status=403)
+    )
+    monkeypatch.setattr(media, "download_audio", audio)
+    monkeypatch.setattr("podmemory.api.analyze.fetch_subtitles", media.fetch_subtitles)
+    response = client.post(f"/api/{route}", json={"url": URL})
+    audio.assert_not_awaited()
+    downloader.assert_called_once()
+    if route == "analyze":
+        assert response.status_code == 502
+    else:
+        assert "Could not verify YouTube subtitles" in response.text
+
+
+@pytest.mark.asyncio
+async def test_live_chat_is_not_a_speech_track(monkeypatch):
+    from podmemory.services import audio_transcript as media
+
+    downloader = MagicMock()
+    downloader.return_value.__enter__.return_value.extract_info.return_value = {
+        "subtitles": {"live_chat": [{"ext": "json", "url": "https://example.org/chat"}]}
+    }
+    monkeypatch.setattr(media.yt_dlp, "YoutubeDL", downloader)
+    assert await media.fetch_subtitles(WATCH) is None

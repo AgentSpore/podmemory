@@ -24,6 +24,7 @@ from trafilatura.settings import DEFAULT_CONFIG
 from yt_dlp.extractor import gen_extractor_classes
 
 from ..core.config import settings
+from .transcript import detect_platform
 from .url_guard import AUDIO_FETCHES, FetchBusy, run_fetch
 
 MEDIA_ERRORS = (
@@ -132,6 +133,27 @@ def _read_subtitle(url: str) -> str | None:
     return text if len(text) >= 20 else None
 
 
+def _read_speech_tracks(url: str, tracks: dict) -> dict | None:
+    subs = {lang: formats for lang, formats in tracks.items() if lang != "live_chat"}
+    if not subs:
+        return None
+
+    for lang, formats in subs.items():
+        sub_url = next((f["url"] for f in formats if f["ext"] in ("srt", "vtt")), None)
+        if not sub_url:
+            continue
+
+        text = _read_subtitle(sub_url)
+        if not text:
+            continue
+
+        return {"text": text, "source": f"subtitles_{lang}", "language": lang}
+
+    if detect_platform(url) == "youtube":
+        raise RuntimeError("Advertised subtitles could not be read")
+    return None
+
+
 async def fetch_subtitles(url: str) -> dict | None:
     """Extract subtitles via yt-dlp metadata (no audio download).
 
@@ -149,24 +171,7 @@ async def fetch_subtitles(url: str) -> dict | None:
         with yt_dlp.YoutubeDL(options) as ydl:
             info = ydl.extract_info(url, download=False)
 
-        subs = info.get("subtitles") or {}
-        if not subs:
-            return None
-
-        for lang, formats in subs.items():
-            sub_url = next(
-                (f["url"] for f in formats if f["ext"] in ("srt", "vtt")), None
-            )
-            if not sub_url:
-                continue
-
-            text = _read_subtitle(sub_url)
-            if not text:
-                continue
-
-            return {"text": text, "source": f"subtitles_{lang}", "language": lang}
-
-        return None
+        return _read_speech_tracks(url, info.get("subtitles") or {})
 
     return await run_fetch(_fetch, timeout=_SUBTITLES_TIMEOUT)
 

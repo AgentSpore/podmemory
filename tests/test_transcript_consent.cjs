@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '../src/podmemory/static/index.html'), 'utf8');
-const source = html.slice(html.indexOf('function selectFile('), html.indexOf('function showChapterPicker('));
+const pageHelpers = html.slice(html.indexOf('function requiredNode('), html.indexOf('const LANGS ='));
+const source = pageHelpers + html.slice(html.indexOf('function selectFile('), html.indexOf('function showChapterPicker('));
 
 function setup() {
   const calls = [];
@@ -50,6 +51,7 @@ test('cancellation never caches unapproved content', async () => {
 
 function bookSetup() {
   const ctx = setup();
+  ctx.publicModel = 'apiaifree:free-ai';
   const picker = {innerHTML: '', style: {}, querySelectorAll: () => ctx.boxes};
   const nodes = {chapterPicker:picker, fileStatus:ctx.fileStatus, modelSelect:{value:'vireonix:auto'},
     transcriptInput:{value:''}, urlInput:{value:''}, whisperProgress:{style:{}}};
@@ -116,4 +118,35 @@ test('failed chapters leave the selection ready for a new attempt', async () => 
   assert.equal(button.disabled,false);
   assert.equal(button.textContent,'Analyze');
   assert.ok(!ctx.rendered);
+});
+
+test('public chapter starts are spaced even for instant responses', async () => {
+  const {ctx,nodes} = bookSetup();
+  ctx.open('A');
+  nodes.modelSelect.value = ctx.publicModel;
+  ctx.takeConsent = () => ({apiaifree_consent:true});
+  let now = 0;
+  ctx.performance = {now:()=>now};
+  ctx.setTimeout = (fn, delay) => { now += delay; fn(); };
+  const starts = [];
+  const send = ctx.fetch;
+  ctx.fetch = (...args) => { starts.push(now); return send(...args); };
+  await ctx.analyzeSelectedChapters();
+  assert.equal(starts.length,2);
+  assert.ok(starts[1]-starts[0] >= 1000);
+  assert.deepEqual(ctx.calls,['A1','A2']);
+  assert.ok(ctx.rendered);
+});
+
+test('partial chapter results never announce complete success', async () => {
+  const {ctx} = bookSetup();
+  ctx.open('A');
+  const send = ctx.fetch;
+  ctx.fetch = (...args) => ctx.calls.length ? Promise.reject(new Error('Busy')) : send(...args);
+  const notices = [];
+  ctx.toast = (...args) => notices.push(args);
+  await ctx.analyzeSelectedChapters();
+  assert.ok(ctx.rendered);
+  assert.match(notices.at(-1)[0], /Incomplete: 1\/2/);
+  assert.equal(notices.at(-1)[1], 'error');
 });

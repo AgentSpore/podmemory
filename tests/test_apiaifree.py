@@ -70,7 +70,13 @@ def test_mutually_exclusive(client):
     )
 
 
-def test_public_stream(client, public):
+def test_public_stream(client, public, monkeypatch):
+    from podmemory.services import apiaifree
+
+    now = 100.0
+    monkeypatch.setattr(
+        apiaifree, "budget", vireonix.Budget(lambda: now, min_interval=1)
+    )
     config = client.get("/api/config").json()
     assert config["default_model"] == ""
     assert [m["id"] for m in config["models"]] == ["", MODEL]
@@ -87,6 +93,9 @@ def test_public_stream(client, public):
     assert json.loads(public[0].content)["model"] == "free-ai"
     assert client.post("/api/analyze", json=BODY).status_code != 200
     assert len(public) == 1
+    now += 1.0
+    assert client.post("/api/analyze", json=BODY).status_code == 200
+    assert len(public) == 2
 
 
 def test_no_implicit_provider(client, public):

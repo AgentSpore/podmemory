@@ -532,7 +532,13 @@ UNUSABLE = {"choices": [{"message": {"content": "sorry"}}]}
         ((404, {}), (400, {}), "provider_failed", False),
         ((200, UNUSABLE), (429, {}), "bad_answer", True),
         ((403, {}), (404, {}), "provider_failed", True),
-        ((403, {}), (402, {}), "provider_failed", False),
+        (
+            (403, {}),
+            (402, {}),
+            "provider_failed",
+            True,
+        ),  # Forbidden stops before billing.
+        ((503, {}), (402, {}), "provider_failed", False),
         ((503, {}), (401, {}), "provider_failed", False),
         ((400, {}), (503, {}), "refused", True),
         ((200, CUT_OFF), (200, UNUSABLE), "provider_failed", False),
@@ -579,3 +585,31 @@ def test_stream_offers_only_enabled_alternative(
     ) is alternative
     assert len([r for r in wire["calls"] if r.method == "POST"]) == 1
     assert "visitor-text" not in response.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("attempt", [1, 2])
+@pytest.mark.parametrize("status", [403, None])
+async def test_refusal_stops_model_chain(monkeypatch, attempt, status):
+    calls = []
+
+    async def call(model, messages):
+        calls.append(model)
+        if len(calls) < attempt:
+            raise AnalysisError("Temporary", status=503)
+        raise AnalysisError(
+            "Denied",
+            status=status,
+            outcome="refused" if status is None else "provider_failed",
+        )
+
+    async def allow(models, default):
+        return models
+
+    monkeypatch.setattr(analyzer, "_call_llm", call)
+    monkeypatch.setattr(analyzer, "filter_allowed_models", allow)
+    with pytest.raises(AnalysisError, match="Denied"):
+        await analyzer._analyze_with_models(
+            ["a", "b", "c"], [], from_user_paste("test"), "video"
+        )
+    assert calls == ["a", "b"][:attempt]

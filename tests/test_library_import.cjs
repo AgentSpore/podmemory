@@ -4,20 +4,23 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '../src/podmemory/static/index.html'), 'utf8');
-const source = html.slice(html.indexOf("document.getElementById('importBtn').onclick"), html.indexOf('// ─── SM-2 ───'));
+const pageHelpers = html.slice(html.indexOf('function requiredNode('), html.indexOf('const LANGS ='));
+const source = pageHelpers + html.slice(html.indexOf("requiredNode('importBtn').onclick"), html.indexOf('// ─── SM-2 ───'));
 function importFile(payload) {
   const original = [{id:'existing', title:'Existing', flashcards:[]}];
   const state = {library:original, srData:{'existing:0':{ef:2.5, interval:1, repetitions:1, nextReview:10}}};
   const storage = new Map([['pm_library',JSON.stringify(state.library)], ['pm_sr',JSON.stringify(state.srData)]]);
   const before = [...storage];
-  const elements = {importBtn:{},importFile:{}};
+  class HTMLInputElement {}
+  const elements = {importBtn:{},importFile:new HTMLInputElement()};
   const messages = [];
-  const context = vm.createContext({...state, document:{getElementById:id=>elements[id]},
+  const context = vm.createContext({...state, HTMLInputElement, document:{getElementById:id=>elements[id]},
     localStorage:{setItem:(key,value)=>storage.set(key,value)},
     FileReader:class {readAsText(file) {this.onload({target:{result:file}});}},
     renderLibrary:()=>{}, updateQuizBadge:()=>{}, toast:(...args)=>messages.push(args)});
   vm.runInContext(source,context);
-  elements.importFile.onchange({target:{files:[payload],value:'file'}});
+  Object.assign(elements.importFile, {files:[payload],value:'file'});
+  elements.importFile.onchange({target:elements.importFile});
   return {context,storage,before,messages,state};
 }
 const valid = {id:'new',title:'Synthetic',flashcards:[{q:'Q',a:'A'}]};
@@ -78,9 +81,9 @@ test('round trip through actual export and import handlers',()=>{
     URL:{createObjectURL:blob=>{exported=blob.text;return 'blob:synthetic';},revokeObjectURL:()=>{}},
     document:{getElementById:()=>button,createElement:()=>({click(){}})},
     toast:()=>{},t:key=>key});
-  const start=html.indexOf("document.getElementById('exportBtn').onclick");
-  const end=html.indexOf("document.getElementById('importBtn').onclick");
-  vm.runInContext(html.slice(start,end),context);
+  const start=html.indexOf("requiredNode('exportBtn').onclick");
+  const end=html.indexOf("requiredNode('importBtn').onclick");
+  vm.runInContext(pageHelpers + html.slice(start,end),context);
   button.onclick();
   const result=importFile(exported);
   assert.equal(result.storage.get('pm_library'),JSON.stringify(library));

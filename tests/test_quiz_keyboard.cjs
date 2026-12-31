@@ -5,8 +5,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const html = fs.readFileSync(path.join(__dirname, '../src/podmemory/static/index.html'), 'utf8');
+const pageHelpers = html.slice(html.indexOf('function requiredNode('), html.indexOf('const LANGS ='));
 const start = html.indexOf('function sm2(');
-const script = html.slice(start, html.indexOf('</script>', start));
+const script = pageHelpers + html.slice(start, html.indexOf('</script>', start));
 
 function session() {
   const elements = new Map();

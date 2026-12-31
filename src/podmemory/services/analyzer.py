@@ -466,8 +466,6 @@ def _final_error(errors: list[AnalysisError]) -> AnalysisError:
 
 async def _fallback_candidates(models: list[str], error: AnalysisError) -> list[str]:
     """Resolve alternatives only on failure, keeping the free router strictly free."""
-    if error.outcome == "refused" and error.status is None:
-        return []
     if models[0] != FREE_ROUTER:
         return await filter_allowed_models(models[1:], settings.llm_model)
     if error.status not in (None, 408, 500, 502, 503, 504):
@@ -504,6 +502,8 @@ async def _analyze_with_models(
             error = _as_analysis_error(exc)
             errors.append(error)
 
+        if error.status == 403 or (error.outcome == "refused" and error.status is None):
+            break
         if len(errors) == 1:
             candidates = await _fallback_candidates(models_to_try, error)
         if candidates:
