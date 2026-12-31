@@ -35,10 +35,10 @@ function streamResponse(body, chunk = 7) {
 
 // Runs analyze() in a sandbox: the first stream asks for the browser fallback,
 // the transcription step is stubbed, and `retry` is the synthetic retry stream.
-async function run({ retry, first } = {}) {
+async function run({ retry, first, change, repeat } = {}) {
   const toasts = [];
   const rendered = [];
-  const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent: '', innerHTML: '', value: '' });
+  const el = () => ({ disabled: false, style: {}, classList: { add() {}, remove() {} }, textContent: '', innerHTML: '', value: '' });
   const nodes = {};
   const ctx = vm.createContext({
     TextDecoder, TextEncoder, JSON, Math, Error, Date, setTimeout: () => 0,
@@ -50,11 +50,16 @@ async function run({ retry, first } = {}) {
     },
     materialVersion: 0, uploadedFile: null, fileTranscript: null,
     takeConsent: () => ({}), t: k => k, esc: String,
-    showTranscriptReview: async text => text,
+    showTranscriptReview: async text => {
+      if (change === 'during') ctx.materialVersion++;
+      ctx.reviews = (ctx.reviews || 0) + 1;
+      return change === 'empty' ? '' : text;
+    },
     toast: (msg, kind) => toasts.push([kind, msg]),
     renderResults: d => rendered.push(d),
-    async fetch(url) {
+    async fetch(url, options) {
       if (url === '/api/analyze-stream') {
+        ctx.payload = JSON.parse(options.body);
         ctx.calls = (ctx.calls || 0) + 1;
         return ctx.calls === 1 ? streamResponse(first) : streamResponse(retry);
       }
@@ -65,7 +70,10 @@ async function run({ retry, first } = {}) {
   nodes.urlInput = { ...el(), value: 'https://example.invalid/episode' };
   nodes.modelSelect = { ...el(), value: 'groq:auto' };
   vm.runInContext(source, ctx);
-  await ctx.analyze();
+  const pending = ctx.analyze();
+  if (change === 'before') ctx.materialVersion++;
+  if (repeat) await ctx.analyze();
+  await pending;
   return { toasts, rendered, ctx };
 }
 
@@ -93,11 +101,12 @@ test('a failed retry never renders a result, even after a done event elsewhere',
 });
 
 test('a successful retry renders the summary once', async () => {
-  const { toasts, rendered } = await run({
+  const { toasts, rendered, ctx } = await run({
     first: fallback,
     retry: sse(['data: {not json\n', { stage: 'done', progress: 100, message: 'Done', data: { title: 'ok', tldr: 'x' } }]),
   });
   assert.equal(rendered.length, 1);
+  assert.equal(ctx.payload.source_type, 'video');
   assert.equal(rendered[0].title, 'ok');
   assert.deepEqual(toasts, [['success', 'analysisComplete']]);
 });
@@ -118,4 +127,32 @@ test('the direct analysis path still renders its result', async () => {
   assert.equal(ctx.calls, 1);
   assert.equal(rendered[0].title, 'direct');
   assert.deepEqual(toasts, [['success', 'analysisComplete']]);
+});
+
+test('provider outage offers a choice without switching or resubmitting', async () => {
+  const { ctx, rendered, toasts } = await run({
+    first: sse([{stage: 'error', message: HINT, data: {recovery: 'select_provider'}}]),
+  });
+  assert.equal(ctx.calls, 1);
+  assert.equal(ctx.document.getElementById('modelSelect').value, 'groq:auto');
+  assert.equal(ctx.document.getElementById('urlInput').value, 'https://example.invalid/episode');
+  assert.deepEqual(rendered, []);
+  assert.deepEqual(toasts, [['error', 'providerUnavailable']]);
+  assert.equal(ctx.document.getElementById('fileStatusText').textContent, 'providerUnavailable');
+  assert.equal(ctx.document.getElementById('analyzeBtn').disabled, false);
+});
+
+for (const change of ['during', 'before', 'empty']) {
+  test('browser transcription stops before resubmission: ' + change, async () => {
+    const {ctx, rendered} = await run({first: fallback, change, retry: ''});
+    assert.equal(ctx.calls, 1);
+    assert.equal(ctx.reviews || 0, change === 'before' ? 0 : 1);
+    assert.deepEqual(rendered, []);
+    assert.equal(ctx.document.getElementById('analyzeBtn').disabled, false);
+  });
+}
+
+test('repeated Enter while loading cannot start a second request', async () => {
+  const {ctx} = await run({first: sse([{stage: 'error', message: HINT}]), repeat: true, retry: ''});
+  assert.equal(ctx.calls, 1);
 });

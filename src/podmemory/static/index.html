@@ -642,6 +642,7 @@ header {
 }
 
 .quiz-card {
+  color: var(--text);
   width: 100%;
   min-height: 260px;
   background: var(--surface);
@@ -701,7 +702,6 @@ header {
 .quiz-card.flipped + .quiz-hint { display: none; }
 
 .quiz-ratings {
-  display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
   width: 100%;
@@ -729,7 +729,9 @@ header {
 .rate-btn:active { box-shadow: none; transform: translate(2px,2px); }
 
 .rate-btn[data-quality="0"] { color: #dc2626; }
-.rate-btn[data-quality="2"] { color: #d97706; }
+.rate-btn[data-quality="2"] { color: #935100; }
+[data-theme="dark"] .rate-btn[data-quality="0"] { color: #ff9988; }
+[data-theme="dark"] .rate-btn[data-quality="2"] { color: #ffc869; }
 .rate-btn[data-quality="3"] { color: var(--accent3); }
 .rate-btn[data-quality="5"] { color: var(--accent2); }
 
@@ -822,7 +824,12 @@ header {
 
 .lib-card:hover { box-shadow: var(--shadow); transform: translate(-1px,-1px); }
 
-.lib-card-title { font-weight: 600; font-size: 0.92rem; margin-bottom: 6px; padding-right: 24px; }
+.lib-card-title {
+  display: block; width: 100%; padding: 0 34px 0 0; margin-bottom: 6px;
+  background: none; border: 0; color: inherit; text-align: left;
+  font: 600 .95rem var(--font-body); cursor: pointer; overflow-wrap: anywhere;
+}
+.lib-card-title::after { content: ''; position: absolute; inset: 0; border-radius: 14px; }
 
 .lib-card-meta {
   display: flex; gap: 12px;
@@ -835,8 +842,8 @@ header {
 
 .lib-delete {
   position: absolute;
-  top: 12px; right: 12px;
-  width: 22px; height: 22px;
+  top: 4px; right: 4px;
+  width: 44px; height: 44px;
   border: 1.5px solid transparent;
   background: none;
   color: var(--text3);
@@ -844,11 +851,9 @@ header {
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0;
-  transition: all 0.15s;
+  transition: color 0.15s;
 }
-
-.lib-card:hover .lib-delete { opacity: 1; }
+.lib-delete svg { width: 22px; height: 22px; }
 .lib-delete:hover { color: #dc2626; border-color: #dc2626; }
 
 .empty-state {
@@ -1003,7 +1008,7 @@ nav {
     <h1 class="hero-title" data-i18n="heroTitle">Remember<br><mark>everything</mark><br>you learn</h1>
     <p class="hero-sub" data-i18n="heroSub">Video, article, or book. Paste a link or drop a file — AI extracts insights, flashcards, vocabulary, and helps you remember with spaced repetition.</p>
 
-    <label class="field-label" data-i18n="urlLabel">URL</label>
+    <label class="field-label" for="urlInput" data-i18n="urlLabel">URL</label>
     <input type="text" class="url-input" id="urlInput" data-i18n-placeholder="urlPlaceholder" placeholder="YouTube, article, Habr, VK, Rutube, Wikipedia..." autocomplete="off" spellcheck="false">
 
     <div class="or-divider" data-i18n="orFile">or drop any file</div>
@@ -1014,7 +1019,7 @@ nav {
       <p style="font-family:var(--font-mono);font-size:0.65rem;color:var(--text3);margin-top:6px" data-i18n="dropFormats">PDF, MP3, MP4, WAV, WebM — articles, books, audio, video</p>
     </label>
     <div id="fileStatus" style="display:none;margin-top:8px;padding:10px 14px;background:var(--surface2);border:1.5px solid var(--border-light)">
-      <p id="fileStatusText" style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text)"></p>
+      <p id="fileStatusText" role="status" style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text)"></p>
       <div id="chapterPicker"></div>
       <div id="whisperProgress" style="display:none;margin-top:8px">
         <div style="height:4px;background:var(--border-light);overflow:hidden"><div id="whisperBar" style="height:100%;background:var(--accent);width:0%;transition:width 0.3s"></div></div>
@@ -1025,7 +1030,7 @@ nav {
 
 
     <div id="reviewBlock" style="display:none;margin-top:12px">
-      <label class="field-label" data-i18n="reviewLabel">Review transcript (edit if needed)</label>
+      <label for="reviewText" class="field-label" data-i18n="reviewLabel">Review transcript (edit if needed)</label>
       <textarea id="reviewText" rows="6" style="width:100%;padding:12px 14px;background:var(--surface);border:var(--border-w) solid var(--border);color:var(--text);font-family:var(--font-body);font-size:0.82rem;outline:none;resize:vertical;box-shadow:var(--shadow-sm);margin-bottom:8px"></textarea>
       <div style="display:flex;gap:8px">
         <button class="action-btn primary" id="confirmTranscript" style="flex:1" data-i18n="confirmAnalyze">Confirm & Analyze →</button>
@@ -1034,8 +1039,8 @@ nav {
     </div>
 
     <div class="model-row">
-      <span class="field-label" style="margin:0" data-i18n="modelLabel">Model</span>
-      <select class="model-select" id="modelSelect"><option>Loading...</option></select>
+      <label class="field-label" for="modelSelect" data-i18n="modelLabel">Model</label>
+      <select class="model-select" id="modelSelect"><option value="">Loading...</option></select>
     </div>
 
     <div id="vireonixNotice" hidden>
@@ -1047,6 +1052,7 @@ nav {
       </label>
     </div>
 
+    <p data-i18n="audioNotice" style="font-size:0.8rem;line-height:1.45;color:var(--text2);margin:10px 0"></p>
     <button class="analyze-btn" id="analyzeBtn">
       <span class="btn-text" data-i18n="analyzeBtn">Analyze →</span>
       <span class="btn-loading"><span class="spinner"></span> <span data-i18n="analyzing">Extracting knowledge...</span></span>
@@ -1057,10 +1063,10 @@ nav {
 
   <!-- ════ LIBRARY ════ -->
   <section id="screenLibrary" class="screen">
-    <h1 class="library-title" data-i18n="library">Library</h1>
+    <h1 class="library-title" id="libraryHeading" data-i18n="library">Library</h1>
     <div class="search-wrap">
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="9" r="5"/><path d="M13 13l4 4"/></svg>
-      <input type="text" class="library-search" id="librarySearch" data-i18n-placeholder="searchPlaceholder" placeholder="Search by title or tags...">
+      <input type="text" class="library-search" id="librarySearch" aria-labelledby="libraryHeading" data-i18n-placeholder="searchPlaceholder" placeholder="Search by title or tags...">
     </div>
     <div class="library-grid" id="libraryGrid"></div>
     <div class="library-actions">
@@ -1080,11 +1086,11 @@ nav {
         </div>
         <div class="quiz-progress-bar"><div class="quiz-progress-fill" id="quizProgressFill"></div></div>
       </div>
-      <div class="quiz-card" id="quizCard">
-        <span class="quiz-card-label" id="quizCardLabel">Question</span>
-        <div class="quiz-card-question" id="quizQ"></div>
-        <div class="quiz-card-answer" id="quizA"></div>
-      </div>
+      <button type="button" class="quiz-card" id="quizCard">
+        <span class="quiz-card-label" id="quizCardLabel" data-i18n="question">Question</span>
+        <span class="quiz-card-question" id="quizQ"></span>
+        <span class="quiz-card-answer" id="quizA"></span>
+      </button>
       <p class="quiz-hint" id="quizHint" data-i18n="quizHint">tap card to reveal answer</p>
       <div class="quiz-ratings" id="quizRatings">
         <button class="rate-btn" data-quality="0"><span data-i18n="again">Again</span><span class="rate-key">1</span></button>
@@ -1097,11 +1103,11 @@ nav {
       <h2 data-i18n="done">Done!</h2>
       <p style="color:var(--text2)" data-i18n="sessionComplete">Session complete. Here are your stats:</p>
       <div class="quiz-stats">
-        <div><div class="quiz-stat-value" id="statReviewed">0</div><div class="quiz-stat-label">Reviewed</div></div>
-        <div><div class="quiz-stat-value" id="statCorrect">0</div><div class="quiz-stat-label">Correct</div></div>
-        <div><div class="quiz-stat-value" id="statAccuracy">0%</div><div class="quiz-stat-label">Accuracy</div></div>
+        <div><div class="quiz-stat-value" id="statReviewed">0</div><div class="quiz-stat-label" data-i18n="reviewed">Reviewed</div></div>
+        <div><div class="quiz-stat-value" id="statCorrect">0</div><div class="quiz-stat-label" data-i18n="correct">Correct</div></div>
+        <div><div class="quiz-stat-value" id="statAccuracy">0%</div><div class="quiz-stat-label" data-i18n="accuracy">Accuracy</div></div>
       </div>
-      <button class="action-btn primary" onclick="switchTab('analyze')" style="max-width:200px;margin:0 auto">← Back</button>
+      <button id="quizBack" class="action-btn primary" onclick="switchTab('analyze')" style="max-width:200px;margin:0 auto" data-i18n="back">← Back</button>
     </div>
     <div class="empty-state" id="quizEmpty">
       <h3 data-i18n="noCards">No cards due</h3>
@@ -1109,23 +1115,24 @@ nav {
     </div>
   </section>
 
+  </main>
   <nav>
-    <button class="tab active" data-tab="analyze" onclick="switchTab('analyze')">
+    <button class="tab active" data-tab="analyze" aria-pressed="true" onclick="switchTab('analyze')">
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="9" r="5"/><path d="M13 13l4 4"/></svg>
       <span data-i18n="tabAnalyze">Analyze</span>
     </button>
-    <button class="tab" data-tab="library" onclick="switchTab('library')">
+    <button class="tab" data-tab="library" aria-pressed="false" onclick="switchTab('library')">
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 5h14M3 5v10a2 2 0 002 2h10a2 2 0 002-2V5M8 5V3h4v2"/></svg>
       <span data-i18n="tabLibrary">Library</span>
     </button>
-    <button class="tab" data-tab="quiz" onclick="switchTab('quiz')">
+    <button class="tab" data-tab="quiz" aria-pressed="false" onclick="switchTab('quiz')">
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2a6 6 0 00-2 11.65V16a2 2 0 004 0v-2.35A6 6 0 0010 2z"/></svg>
       <span data-i18n="tabQuiz">Quiz</span>
       <span class="tab-badge" id="quizBadge">0</span>
     </button>
   </nav>
 
-  <div id="toast"></div>
+  <div id="toast" role="status"></div>
 </div>
 
 <script>
@@ -1135,19 +1142,35 @@ const LANG_LABELS = { en: 'EN', ru: 'RU', zh: 'CN' };
 
 const I18N = {
   en: {
-    heroTag: 'AI-Powered Knowledge Extraction',
-    heroTitle: 'Remember<br><mark>everything</mark><br>you learn',
-    heroSub: 'Video, article, or book. Paste a link or drop a file — AI extracts insights, flashcards, vocabulary, and helps you remember with spaced repetition.',
-    urlLabel: 'URL',
-    urlPlaceholder: 'YouTube, article, Habr, VK, Rutube, Wikipedia...',
-    orFile: 'or drop any file',
-    dropText: 'Drop file here or <span style="color:var(--accent);font-weight:700;text-decoration:underline">browse</span>',
-    dropFormats: 'PDF, MP3, MP4, WAV, WebM — articles, books, audio, video',
+    removeEntry: 'Delete this item and its review history?',
+    deleteEntry: 'Delete',
+    analysis: 'Analysis',
+    insights: 'Key Insights',
+    flashcardLabel: 'Flashcards',
+    timestamps: 'Timestamps',
+    vocabulary: 'Vocabulary',
+    quotes: 'Quotes',
+    actions: 'Action Items',
+    question: 'Question',
+    answer: 'Answer',
+    heroTag: 'PodMemory Studio',
+    heroTitle: 'From media<br>to <mark>memory.</mark>',
+    heroSub: 'Turn a video, article or book into a short summary and flashcards you can review.',
+    urlLabel: 'Paste a link',
+    urlPlaceholder: 'YouTube, VK, Habr, Wikipedia…',
+    orFile: 'or',
+    dropText: 'Drop a file or <strong>browse</strong>',
+    dropFormats: 'PDF, EPUB, audio or video',
     orPaste: 'or paste text',
     publicOnly: 'Public materials only. Vireonix may store your text and its responses and use them to train AI models.',
     privacyLink: 'Vireonix privacy policy',
     sendToVireonix: 'I agree to send this material to Vireonix for this analysis.',
     confirmSharing: 'Confirm sharing with Vireonix first.',
+    materialChanged: 'Input or provider changed. Review your selection and start again.',
+    audioNotice: 'Without captions, Groq may transcribe up to 15 minutes of linked audio. Browser fallback downloads Whisper. The selected provider receives the transcript.',
+    providerUnavailable: 'This provider is unavailable. Choose a different provider and try again.',
+    modelsFailed: 'Reload to get models',
+    videoRestricted: 'This video is unavailable here. Try another public link or upload a file you have permission to use.',
     chooseModel: 'Choose a model', groqShort: 'Groq · GPT-OSS 20B (short texts)',
     modelLabel: 'Model',
     analyzeBtn: 'Analyze \u2192',
@@ -1176,19 +1199,35 @@ const I18N = {
     cancel: 'Cancel',
   },
   ru: {
-    heroTag: '\u0418\u0437\u0432\u043b\u0435\u0447\u0435\u043d\u0438\u0435 \u0437\u043d\u0430\u043d\u0438\u0439 \u0441 \u043f\u043e\u043c\u043e\u0449\u044c\u044e AI',
-    heroTitle: '\u0417\u0430\u043f\u043e\u043c\u043d\u0438<br><mark>\u0432\u0441\u0451</mark><br>\u0447\u0442\u043e \u0441\u043c\u043e\u0442\u0440\u0438\u0448\u044c',
-    heroSub: '\u0421\u0441\u044b\u043b\u043a\u0430 \u043d\u0430 YouTube \u0438\u043b\u0438 \u043b\u044e\u0431\u043e\u0439 \u0430\u0443\u0434\u0438\u043e/\u0432\u0438\u0434\u0435\u043e \u0444\u0430\u0439\u043b. AI \u0438\u0437\u0432\u043b\u0435\u043a\u0430\u0435\u0442 \u043a\u043b\u044e\u0447\u0435\u0432\u044b\u0435 \u0438\u0434\u0435\u0438, \u0441\u043e\u0437\u0434\u0430\u0451\u0442 \u043a\u0430\u0440\u0442\u043e\u0447\u043a\u0438 \u0438 \u043f\u043e\u043c\u043e\u0433\u0430\u0435\u0442 \u0437\u0430\u043f\u043e\u043c\u043d\u0438\u0442\u044c \u0441 \u043f\u043e\u043c\u043e\u0449\u044c\u044e \u0438\u043d\u0442\u0435\u0440\u0432\u0430\u043b\u044c\u043d\u043e\u0433\u043e \u043f\u043e\u0432\u0442\u043e\u0440\u0435\u043d\u0438\u044f.',
-    urlLabel: '\u0421\u0441\u044b\u043b\u043a\u0430 YouTube',
-    urlPlaceholder: 'YouTube, статья, Habr, VK, Rutube, Wikipedia...',
-    orFile: '\u0438\u043b\u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0435 \u0430\u0443\u0434\u0438\u043e / \u0432\u0438\u0434\u0435\u043e \u0444\u0430\u0439\u043b',
-    dropText: '\u041f\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u0444\u0430\u0439\u043b \u0438\u043b\u0438 <span style="color:var(--accent);font-weight:700;text-decoration:underline">\u0432\u044b\u0431\u0435\u0440\u0438\u0442\u0435</span>',
-    dropFormats: 'MP3, MP4, WAV, WebM, M4A, OGG \u2014 \u0442\u0440\u0430\u043d\u0441\u043a\u0440\u0438\u0431\u0430\u0446\u0438\u044f \u043f\u0440\u044f\u043c\u043e \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435',
+    removeEntry: 'Удалить материал и историю повторений?',
+    deleteEntry: 'Удалить',
+    analysis: 'Конспект',
+    insights: 'Главные идеи',
+    flashcardLabel: 'Карточки',
+    timestamps: 'Таймкоды',
+    vocabulary: 'Словарь',
+    quotes: 'Цитаты',
+    actions: 'Следующие шаги',
+    question: 'Вопрос',
+    answer: 'Ответ',
+    heroTag: 'Студия PodMemory',
+    heroTitle: 'Из видео<br>в <mark>карточки.</mark>',
+    heroSub: 'Добавьте видео, статью или книгу. Получите краткий конспект и карточки для повторения.',
+    urlLabel: 'Вставьте ссылку',
+    urlPlaceholder: 'YouTube, VK, Хабр, Википедия…',
+    orFile: 'или',
+    dropText: 'Перетащите или <strong>выберите файл</strong>',
+    dropFormats: 'PDF, EPUB, аудио или видео',
     orPaste: '\u0438\u043b\u0438 \u0432\u0441\u0442\u0430\u0432\u044c\u0442\u0435 \u0442\u0440\u0430\u043d\u0441\u043a\u0440\u0438\u043f\u0442',
     publicOnly: 'Только общедоступные материалы. Vireonix может хранить ваш текст и ответы и использовать их для обучения моделей.',
     privacyLink: 'Политика конфиденциальности Vireonix',
     sendToVireonix: 'Разрешаю отправить этот материал в Vireonix для текущего разбора.',
     confirmSharing: 'Подтвердите отправку в Vireonix.',
+    materialChanged: 'Изменился материал или провайдер. Проверьте выбор и запустите анализ снова.',
+    audioNotice: 'Если субтитров нет, Groq может распознать до 15 минут аудио по ссылке. Для распознавания в браузере загрузится Whisper. Текст получит выбранный провайдер.',
+    providerUnavailable: 'Сервис анализа недоступен. Выберите другого провайдера и повторите попытку.',
+    modelsFailed: 'Обновите страницу для загрузки моделей',
+    videoRestricted: 'Видео недоступно. Укажите другую публичную ссылку или загрузите файл, который вы вправе использовать.',
     chooseModel: 'Выберите модель', groqShort: 'Groq · GPT-OSS 20B (короткий текст)',
     modelLabel: '\u041c\u043e\u0434\u0435\u043b\u044c',
     analyzeBtn: '\u0410\u043d\u0430\u043b\u0438\u0437\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u2192',
@@ -1217,19 +1256,35 @@ const I18N = {
     cancel: '\u041e\u0442\u043c\u0435\u043d\u0430',
   },
   zh: {
-    heroTag: 'AI\u9a71\u52a8\u7684\u77e5\u8bc6\u63d0\u53d6',
-    heroTitle: '\u8bb0\u4f4f\u4f60<br><mark>\u770b\u8fc7\u7684</mark><br>\u4e00\u5207',
-    heroSub: 'YouTube\u94fe\u63a5\u6216\u4efb\u4f55\u97f3\u9891/\u89c6\u9891\u6587\u4ef6\u3002AI\u63d0\u53d6\u5173\u952e\u89c1\u89e3\uff0c\u751f\u6210\u95ea\u5361\uff0c\u5e76\u901a\u8fc7\u95f4\u9694\u91cd\u590d\u5e2e\u52a9\u8bb0\u5fc6\u3002',
-    urlLabel: 'YouTube \u94fe\u63a5',
-    urlPlaceholder: 'YouTube, статья, Habr, VK, Rutube, Wikipedia...',
-    orFile: '\u6216\u62d6\u653e\u97f3\u9891/\u89c6\u9891\u6587\u4ef6',
-    dropText: '\u62d6\u653e\u6587\u4ef6\u6216 <span style="color:var(--accent);font-weight:700;text-decoration:underline">\u6d4f\u89c8</span>',
-    dropFormats: 'MP3, MP4, WAV, WebM, M4A, OGG \u2014 \u5728\u6d4f\u89c8\u5668\u4e2d\u81ea\u52a8\u8f6c\u5f55',
+    removeEntry: '删除这个条目及其复习记录？',
+    deleteEntry: '删除',
+    analysis: '摘要',
+    insights: '要点',
+    flashcardLabel: '学习卡片',
+    timestamps: '时间戳',
+    vocabulary: '词汇',
+    quotes: '引文',
+    actions: '行动项',
+    question: '问题',
+    answer: '答案',
+    heroTag: 'PodMemory 学习室',
+    heroTitle: '让内容<br>变成<mark>记忆。</mark>',
+    heroSub: '将视频、文章或书籍变成摘要和复习卡片。',
+    urlLabel: '粘贴链接',
+    urlPlaceholder: 'YouTube、VK、维基百科…',
+    orFile: '或',
+    dropText: '拖放文件或<strong>选择文件</strong>',
+    dropFormats: 'PDF、EPUB、音频或视频',
     orPaste: '\u6216\u7c98\u8d34\u6587\u5b57\u7a3f',
     publicOnly: '仅限公开资料。Vireonix 可能会保存您的文本和回复，并将其用于训练人工智能模型。',
     privacyLink: 'Vireonix 隐私政策',
     sendToVireonix: '我同意将此材料发送给 Vireonix 进行本次分析。',
     confirmSharing: '请先确认发送至 Vireonix。',
+    materialChanged: '材料或服务商已更改。请确认后重新开始。',
+    audioNotice: '没有字幕时，Groq 可能会转录链接音频的前 15 分钟。浏览器转录需下载 Whisper。所选服务商将收到转录文本。',
+    providerUnavailable: '该服务暂时不可用。请选择其他服务商并重试。',
+    modelsFailed: '请刷新页面加载模型',
+    videoRestricted: '该视频不可用。请尝试其他公开链接或上传您有权使用的文件。',
     chooseModel: '请选择模型', groqShort: 'Groq · GPT-OSS 20B（短文本）',
     modelLabel: '\u6a21\u578b',
     analyzeBtn: '\u5206\u6790 \u2192',
@@ -1265,14 +1320,14 @@ function t(key) { return (I18N[currentLang] || I18N.en)[key] || I18N.en[key] || 
 
 function applyLang() {
   document.querySelectorAll('[data-i18n]').forEach(el => {
-    const key = el.dataset.i18n;
+    const key = el.getAttribute('data-i18n');
     const val = t(key);
     if (val) el.innerHTML = val;
   });
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
-    const key = el.dataset.i18nPlaceholder;
+    const key = el.getAttribute('data-i18n-placeholder');
     const val = t(key);
-    if (val) el.placeholder = val;
+    if (val) el.setAttribute('placeholder', val);
   });
   document.getElementById('langToggle').textContent = LANG_LABELS[currentLang];
   document.documentElement.lang = currentLang;
@@ -1316,16 +1371,23 @@ function toast(msg, type = '') {
 // ─── Tab Navigation ───
 function switchTab(tab) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(button => {
+    const active = button.getAttribute('data-tab') === tab;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
   document.getElementById('screen' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add('active');
-  document.querySelector(`.tab[data-tab="${tab}"]`).classList.add('active');
   if (tab === 'library') renderLibrary();
   if (tab === 'quiz') initQuiz();
 }
 
 const keylessModel = 'vireonix:auto';
-const modelPicker = document.getElementById('modelSelect');
-const sharing = document.getElementById('vireonixConsent');
+const modelPickerNode = document.getElementById('modelSelect');
+if (!(modelPickerNode instanceof HTMLSelectElement)) throw new Error('Missing model selector');
+const modelPicker = modelPickerNode;
+const sharingNode = document.getElementById('vireonixConsent');
+if (!(sharingNode instanceof HTMLInputElement)) throw new Error('Missing consent checkbox');
+const sharing = sharingNode;
 let materialVersion = 0;
 
 function resetSharing() {
@@ -1336,7 +1398,7 @@ function resetSharing() {
 modelPicker.addEventListener('change', resetSharing);
 window.addEventListener('pageshow', resetSharing);
 document.addEventListener('input', event => {
-  if (event.target.matches('#urlInput, .chapter-cb')) resetSharing();
+  if (event.target instanceof Element && event.target.matches('#urlInput, .chapter-cb')) resetSharing();
 });
 
 function takeConsent(model) {
@@ -1355,7 +1417,7 @@ async function loadConfig() {
   try {
     const resp = await fetch('/api/config');
     const data = await resp.json();
-    const sel = document.getElementById('modelSelect');
+    const sel = modelPicker;
     sel.innerHTML = '';
     if (data.models[0]?.id === keylessModel) {
       // The browser otherwise selects the first option automatically.
@@ -1372,7 +1434,7 @@ async function loadConfig() {
     });
     resetSharing();
   } catch {
-    document.getElementById('modelSelect').innerHTML = '<option value="google/gemini-2.0-flash-001">Gemini Flash</option>';
+    modelPicker.replaceChildren(new Option(t('modelsFailed'), ''));
   }
 }
 loadConfig();
@@ -1398,12 +1460,22 @@ dropZone.ondrop = e => {
 };
 fileInput.onchange = e => { if (e.target.files.length) selectFile(e.target.files[0]); };
 
+/**
+ * @typedef {(samples: Float32Array, options: {chunk_length_s: number, stride_length_s: number, return_timestamps?: boolean}) => Promise<{text: string}>} Transcriber
+ * @typedef {typeof window & {
+ *   _bookChapters?: {title: string, text: string}[] | null,
+ *   _bookTitle?: string, _bookAuthor?: string,
+ *   _whisperPipeline?: Transcriber, webkitAudioContext?: typeof AudioContext
+ * }} PodWindow
+ */
 function selectFile(file) {
+  /** @type {PodWindow} */ const app = window;
   if (file.size > 100 * 1024 * 1024) return toast('File too large (max 100MB)', 'error');
   resetSharing();
-  window._bookChapters = null;
+  app._bookChapters = null;
   document.getElementById('chapterPicker').innerHTML = '';
-  document.getElementById('urlInput').value = '';
+  const input = document.getElementById('urlInput');
+  if (input && 'value' in input) input.value = '';
   uploadedFile = file;
   fileTranscript = null;
   fileStatus.style.display = '';
@@ -1454,27 +1526,18 @@ async function transcribeFile() {
     statusTxt.textContent = 'Loading Whisper AI model (~240MB first time, cached after)...';
     bar.style.width = '15%';
 
-    if (!window._whisperPipeline) {
-      const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.1');
-      window._whisperPipeline = await pipeline(
-        'automatic-speech-recognition',
-        'onnx-community/whisper-small',
-        { dtype: 'q8' }
-      );
-    }
+    const transcribe = await loadWhisper('small');
     bar.style.width = '30%';
     statusTxt.textContent = 'Decoding audio...';
 
     const arrayBuf = await file.arrayBuffer();
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
-    const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
+    const audioBuf = await decodeSpeech(arrayBuf);
     const audioData = audioBuf.getChannelData(0);
-    audioCtx.close();
 
     bar.style.width = '40%';
     statusTxt.textContent = 'Transcribing in browser (' + Math.round(audioBuf.duration) + 's)... may take 3-5 min';
 
-    const result = await window._whisperPipeline(audioData, {
+    const result = await transcribe(audioData, {
       chunk_length_s: 30,
       stride_length_s: 5,
       return_timestamps: false,
@@ -1510,31 +1573,34 @@ function showChapterPicker(chapters) {
 }
 
 async function analyzeFullBook() {
-  const chapters = window._bookChapters;
+  /** @type {PodWindow} */ const app = window;
+  const chapters = app._bookChapters;
   if (!chapters) return;
   const allText = chapters.map(c => c.text).join('\n\n');
   return analyze(allText);
 }
 
 async function analyzeSelectedChapters() {
+  /** @type {PodWindow} */ const app = window;
   const picker = document.getElementById('chapterPicker');
-  const cbs = picker.querySelectorAll('.chapter-cb:checked');
+  /** @type {NodeListOf<HTMLInputElement>} */ const cbs = picker.querySelectorAll('.chapter-cb:checked');
   if (!cbs.length) return toast('Select at least one chapter', 'error');
-  const chapters = window._bookChapters;
+  const chapters = app._bookChapters;
   if (!chapters) return;
-  const model = document.getElementById('modelSelect').value;
+  const pickerElement = document.getElementById('modelSelect');
+  const model = pickerElement && 'value' in pickerElement ? String(pickerElement.value) : '';
   if (!model) return toast(t('chooseModel'), 'error');
   const consent = takeConsent(model);
   if (!consent) return;
   const version = materialVersion;
-  const btn = document.querySelector('#chapterPicker .action-btn');
+  /** @type {HTMLButtonElement | null} */ const btn = document.querySelector('#chapterPicker .action-btn');
   const originalLabel = btn?.textContent;
   if (btn) { btn.textContent = 'Analyzing...'; btn.disabled = true; }
 
   const results = [];
 
   for (const cb of cbs) {
-    if (materialVersion !== version || chapters !== window._bookChapters) {
+    if (materialVersion !== version || chapters !== app._bookChapters) {
       if (btn) { btn.textContent = originalLabel; btn.disabled = false; }
       return toast(t('confirmSharing'), 'error');
     }
@@ -1561,12 +1627,12 @@ async function analyzeSelectedChapters() {
   }
 
   if (btn) { btn.textContent = originalLabel; btn.disabled = false; }
-  if (materialVersion !== version || chapters !== window._bookChapters) return;
+  if (materialVersion !== version || chapters !== app._bookChapters) return;
   if (!results.length) return toast('All chapters failed', 'error');
 
   // Merge results into one analysis
   const merged = {
-    title: (window._bookTitle || 'Book') + (window._bookAuthor ? ' — ' + window._bookAuthor : ''),
+    title: (app._bookTitle || 'Book') + (app._bookAuthor ? ' — ' + app._bookAuthor : ''),
     tldr: results.map(r => r.tldr).join(' '),
     key_insights: results.flatMap(r => r.key_insights || []),
     flashcards: results.flatMap(r => r.flashcards || []),
@@ -1593,6 +1659,7 @@ function showTranscriptReview(text) {
   return new Promise((resolve, reject) => {
     const block = document.getElementById('reviewBlock');
     const textarea = document.getElementById('reviewText');
+    if (!(textarea instanceof HTMLTextAreaElement)) throw new Error('Missing transcript field');
     textarea.value = text;
     block.style.display = '';
     textarea.focus();
@@ -1635,26 +1702,58 @@ async function readRetryStream(reader, onEvent) {
   return null;
 }
 
+/** @param {'base'|'small'} size */
+async function loadWhisper(size) {
+  /** @type {PodWindow} */ const app = window;
+  if (!app._whisperPipeline) {
+    const source = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.1';
+    /** @type {{pipeline: (task: 'automatic-speech-recognition', model: string, options: {dtype: 'q8'}) => Promise<Transcriber>}} */
+    const { pipeline } = await import(source);
+    if (typeof pipeline !== 'function') throw new Error('Transcription unavailable');
+    app._whisperPipeline = await pipeline('automatic-speech-recognition', 'onnx-community/whisper-' + size, { dtype: 'q8' });
+  }
+  return app._whisperPipeline;
+}
+
+async function decodeSpeech(buffer) {
+  /** @type {PodWindow} */ const app = window;
+  const audioCtx = new (app.AudioContext || app.webkitAudioContext)({ sampleRate: 16000 });
+  try {
+    return await audioCtx.decodeAudioData(buffer);
+  } finally {
+    await audioCtx.close();
+  }
+}
+
 async function analyze(bookText = '') {
-  const url = bookText ? '' : document.getElementById('urlInput').value.trim();
+  /** @type {PodWindow} */ const app = window;
+  const btn = document.getElementById('analyzeBtn');
+  if ('disabled' in btn && btn.disabled) return;
+  const input = document.getElementById('urlInput');
+  const url = !bookText && input && 'value' in input ? String(input.value).trim() : '';
   let text = bookText.trim();
-  const model = document.getElementById('modelSelect').value;
+  const pickerElement = document.getElementById('modelSelect');
+  const model = pickerElement && 'value' in pickerElement ? String(pickerElement.value) : '';
   if (!model) return toast(t('chooseModel'), 'error');
   const consent = takeConsent(model);
   if (!consent) return;
   const version = materialVersion;
   if (url || bookText) {
-    window._bookChapters = null;
+    app._bookChapters = null;
     document.getElementById('chapterPicker').innerHTML = '';
     uploadedFile = null;
     fileTranscript = null;
   }
 
+
+  function setAnalyzing(busy) {
+    if ('disabled' in btn) btn.disabled = busy;
+    if (busy) btn.classList.add('loading');
+    else btn.classList.remove('loading');
+  }
   // If file uploaded — PDF or audio/video
   if (uploadedFile && !url && !text) {
-    const btn = document.getElementById('analyzeBtn');
-    btn.classList.add('loading');
-    btn.disabled = true;
+    setAnalyzing(true);
     try {
       const fname = uploadedFile.name.toLowerCase();
       if (fname.endsWith('.pdf') || fname.endsWith('.epub')) {
@@ -1669,12 +1768,11 @@ async function analyze(bookText = '') {
 
         if (extractData.chapters?.length > 1) {
           // Book with chapters — let user choose
-          window._bookChapters = extractData.chapters;
-          window._bookTitle = extractData.title || uploadedFile.name;
-          window._bookAuthor = extractData.author || '';
+          app._bookChapters = extractData.chapters;
+          app._bookTitle = extractData.title || uploadedFile.name;
+          app._bookAuthor = extractData.author || '';
           fileStatusText.innerHTML = `<b>${esc(extractData.title || uploadedFile.name)}</b>${extractData.author ? ' by ' + esc(extractData.author) : ''} — ${extractData.word_count} words, ${extractData.chapters.length} chapters. <a href="#" onclick="event.preventDefault();analyzeFullBook()">Analyze full book</a> or pick chapters below.`;
           showChapterPicker(extractData.chapters);
-          btn.classList.remove('loading'); btn.disabled = false;
           return;
         }
 
@@ -1684,18 +1782,18 @@ async function analyze(bookText = '') {
         // Audio/video → transcribe
         text = await transcribeFile();
       }
-      if (!text) { btn.classList.remove('loading'); btn.disabled = false; return toast('Extraction failed', 'error'); }
-    } catch (e) { btn.classList.remove('loading'); btn.disabled = false; return toast(e.message, 'error'); }
-    btn.classList.remove('loading');
-    btn.disabled = false;
+      if (!text) return toast('Extraction failed', 'error');
+    } catch (e) {
+      return toast(e.message, 'error');
+    } finally {
+      setAnalyzing(false);
+    }
   }
 
-  if (consent.vireonix_consent && materialVersion !== version) return toast(t('confirmSharing'), 'error');
+  if (materialVersion !== version) return toast(t('materialChanged'), 'error');
   if (!url && !text) return toast(t('pastePrompt'), 'error');
 
-  const btn = document.getElementById('analyzeBtn');
-  btn.classList.add('loading');
-  btn.disabled = true;
+  setAnalyzing(true);
 
   const statusEl = document.getElementById('fileStatus');
   const statusTxt = document.getElementById('fileStatusText');
@@ -1708,6 +1806,18 @@ async function analyze(bookText = '') {
   bar.style.width = '5%';
   statusTxt.textContent = '';
   wsTxt.textContent = 'Starting...';
+
+  function handleFailure(evt) {
+    if (evt.stage !== 'error') return;
+    if (evt.data?.recovery === 'select_provider') {
+      pickerElement?.focus?.();
+      throw new Error(t('providerUnavailable'));
+    }
+    if (evt.message === 'This video is unavailable or restricted.') {
+      throw new Error(t('videoRestricted'));
+    }
+    throw new Error(evt.message || 'Analysis failed — no result received');
+  }
 
   // Detect source type for PDF files
   const source_type = (uploadedFile && uploadedFile.name.toLowerCase().endsWith('.pdf')) ? 'pdf' : '';
@@ -1742,12 +1852,7 @@ async function analyze(bookText = '') {
         bar.style.width = evt.progress + '%';
         wsTxt.textContent = evt.message;
 
-        if (evt.stage === 'error') {
-          if (evt.message.includes('NO_SUBTITLES')) {
-            statusTxt.innerHTML = '⚠️ No subtitles for this video. <b>Drop the audio/video file above</b> — it will be transcribed automatically.';
-          }
-          throw new Error(evt.message);
-        }
+        handleFailure(evt);
 
         // Groq unavailable — fallback to browser Whisper
         if (evt.stage === 'groq_fallback' && evt.data?.audio_url) {
@@ -1760,35 +1865,31 @@ async function analyze(bookText = '') {
           bar.style.width = '55%';
           wsTxt.textContent = 'Loading Whisper AI model (~50MB, cached)...';
 
-          if (!window._whisperPipeline) {
-            const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.1');
-            window._whisperPipeline = await pipeline('automatic-speech-recognition', 'onnx-community/whisper-base', { dtype: 'q8' });
-          }
+          const transcribe = await loadWhisper('base');
           bar.style.width = '65%';
           wsTxt.textContent = 'Transcribing in browser...';
 
           const arrayBuf = await audioBlob.arrayBuffer();
-          const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
-          const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
+          const audioBuf = await decodeSpeech(arrayBuf);
           const audioData = audioBuf.getChannelData(0);
-          audioCtx.close();
 
-          const whisperResult = await window._whisperPipeline(audioData, { chunk_length_s: 30, stride_length_s: 5 });
+          const whisperResult = await transcribe(audioData, { chunk_length_s: 30, stride_length_s: 5 });
           bar.style.width = '80%';
           wsTxt.textContent = 'Browser transcription complete. Analyzing...';
 
+          if (version !== materialVersion) throw new Error(t('materialChanged'));
           text = await showTranscriptReview(whisperResult.text);
 
-          if (consent.vireonix_consent && (!text || materialVersion !== version)) {
-            throw new Error(t('confirmSharing'));
-          }
+          if (version !== materialVersion) throw new Error(t('materialChanged'));
+          if (!text.trim()) throw new Error(t('pastePrompt'));
           // Re-analyze with transcribed text
           const reResp = await fetch('/api/analyze-stream', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url: '', text, model, ...consent }),
+            body: JSON.stringify({ url: '', text, model, source_type: 'video', ...consent }),
           });
           finalData = await readRetryStream(reResp.body.getReader(), evt => {
+            handleFailure(evt);
             bar.style.width = Math.max(80, evt.progress) + '%';
             wsTxt.textContent = evt.message;
           });
@@ -1809,9 +1910,13 @@ async function analyze(bookText = '') {
     currentAnalysis.analyzed_at = new Date().toISOString();
     renderResults(currentAnalysis);
     toast(t('analysisComplete'), 'success');
-    setTimeout(() => { progress.style.display = 'none'; statusEl.style.display = 'none'; }, 2000);
-  } catch (e) { toast(e.message, 'error'); }
-  finally { btn.classList.remove('loading'); btn.disabled = false; }
+    progress.style.display = 'none';
+    statusEl.style.display = 'none';
+  } catch (e) {
+    progress.style.display = 'none';
+    statusTxt.textContent = e.message;
+    toast(e.message, 'error');
+  } finally { setAnalyzing(false); }
 }
 
 // ─── Render Results ───
@@ -1820,43 +1925,43 @@ function renderResults(d) {
   const isYT = d.url && (d.url.includes('youtube') || d.url.includes('youtu.be'));
   const vid = isYT ? d.url.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/)?.[1] : null;
 
-  let h = `<div class="result-card"><div class="card-label">Analysis</div>
+  let h = `<div class="result-card"><div class="card-label"><span data-i18n="analysis">${t('analysis')}</span></div>
     <h2 class="result-title">${esc(d.title)}</h2>
     <p class="result-tldr">${esc(d.tldr)}</p>
     <div class="result-meta">${(d.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}
     ${d.difficulty?`<span class="tag difficulty">${esc(d.difficulty)}</span>`:''}</div></div>`;
 
-  h += `<div class="result-card"><div class="card-label">Key Insights</div><ul class="insight-list">
+  h += `<div class="result-card"><div class="card-label"><span data-i18n="insights">${t('insights')}</span></div><ul class="insight-list">
     ${(d.key_insights||[]).map((x,i)=>`<li class="insight-item"><span class="insight-num">${i+1}</span><span>${esc(x)}</span></li>`).join('')}</ul></div>`;
 
-  h += `<div class="result-card"><div class="card-label">Flashcards · ${(d.flashcards||[]).length}</div><div class="flashcards-grid">
-    ${(d.flashcards||[]).map(fc=>`<div class="fc-preview" onclick="this.classList.toggle('revealed')">
-    <div class="fc-q">${esc(fc.q)}</div><div class="fc-a">${esc(fc.a)}</div></div>`).join('')}</div></div>`;
+  h += `<div class="result-card"><div class="card-label"><span data-i18n="flashcardLabel">${t('flashcardLabel')}</span> · ${(d.flashcards||[]).length}</div><div class="flashcards-grid">
+    ${(d.flashcards||[]).map(fc=>`<button type="button" class="fc-preview" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.classList.toggle('revealed'))">
+    <span class="fc-q">${esc(fc.q)}</span><span class="fc-a">${esc(fc.a)}</span></button>`).join('')}</div></div>`;
 
   if (d.timestamps?.length) {
-    h += `<div class="result-card"><div class="card-label">Timestamps</div><ul class="ts-list">
+    h += `<div class="result-card"><div class="card-label"><span data-i18n="timestamps">${t('timestamps')}</span></div><ul class="ts-list">
     ${d.timestamps.map(ts=>`<li class="ts-item"><span class="ts-time" ${vid?`onclick="window.open('https://youtube.com/watch?v=${vid}&t=${tsToSec(ts.time)}','_blank')"`:''}>
     ${esc(ts.time)}</span><span>${esc(ts.label)}</span></li>`).join('')}</ul></div>`;
   }
 
   if (d.vocabulary?.length) {
-    h += `<div class="result-card"><div class="card-label">Vocabulary · ${d.vocabulary.length}</div><div class="vocab-grid">
+    h += `<div class="result-card"><div class="card-label"><span data-i18n="vocabulary">${t('vocabulary')}</span> · ${d.vocabulary.length}</div><div class="vocab-grid">
     ${d.vocabulary.map(v=>`<div class="vocab-item"><span class="vocab-term">${esc(v.term)}</span><span class="vocab-def">${esc(v.definition)}</span></div>`).join('')}</div></div>`;
   }
 
   if (d.quotes?.length) {
-    h += `<div class="result-card"><div class="card-label">Quotes</div><div class="quotes-list">
+    h += `<div class="result-card"><div class="card-label"><span data-i18n="quotes">${t('quotes')}</span></div><div class="quotes-list">
     ${d.quotes.map(q=>`<div class="quote-item">${esc(q)}</div>`).join('')}</div></div>`;
   }
 
   if (d.action_items?.length) {
-    h += `<div class="result-card"><div class="card-label">Action Items</div><ul class="action-list">
+    h += `<div class="result-card"><div class="card-label"><span data-i18n="actions">${t('actions')}</span></div><ul class="action-list">
     ${d.action_items.map(a=>`<li class="action-item"><span class="action-check" onclick="this.classList.toggle('done')"></span><span>${esc(a)}</span></li>`).join('')}</ul></div>`;
   }
 
   h += `<div class="result-card"><div class="result-actions">
-    <button class="action-btn primary" onclick="saveToLibrary()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 3h10a2 2 0 012 2v12l-7-3-7 3V5a2 2 0 012-2z"/></svg>Save</button>
-    <button class="action-btn" onclick="startQuizFromResults()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2a6 6 0 00-2 11.65V16a2 2 0 004 0v-2.35A6 6 0 0010 2z"/></svg>Quiz</button>
+    <button class="action-btn primary" onclick="saveToLibrary()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 3h10a2 2 0 012 2v12l-7-3-7 3V5a2 2 0 012-2z"/></svg><span data-i18n="save">${t('save')}</span></button>
+    <button class="action-btn" onclick="startQuizFromResults()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2a6 6 0 00-2 11.65V16a2 2 0 004 0v-2.35A6 6 0 0010 2z"/></svg><span data-i18n="quiz">${t('quiz')}</span></button>
     <button class="action-btn" onclick="downloadMd()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3v10m-3-3l3 3 3-3M4 14v2h12v-2"/></svg>.md</button>
     <button class="action-btn" onclick="exportAnki()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h12v12H4z"/><path d="M8 8h4M8 11h4"/></svg>Anki</button>
     </div></div>`;
@@ -1920,15 +2025,27 @@ function renderLibrary(filter = '') {
   const q = filter.toLowerCase();
   const filtered = library.filter(a => !q || a.title.toLowerCase().includes(q) || (a.tags||[]).some(t=>t.toLowerCase().includes(q)));
   if (!filtered.length) { grid.innerHTML = `<div class="empty-state"><h3>${q?t('noMatches'):t('emptyLib')}</h3><p>${q?t('noMatchesHint'):t('emptyLibHint')}</p></div>`; return; }
-  grid.innerHTML = filtered.map(a => `<div class="lib-card" onclick="viewAnalysis('${a.id}')">
-    <div class="lib-card-title">${esc(a.title)}</div>
-    <div class="lib-card-meta"><span>${(a.flashcards||[]).length} cards</span><span>${a.analyzed_at?new Date(a.analyzed_at).toLocaleDateString():''}</span></div>
+  grid.innerHTML = filtered.map(a => `<div class="lib-card">
+    <button class="lib-card-title" type="button">${esc(a.title)}</button>
+    <div class="lib-card-meta"><span>${(a.flashcards||[]).length} · <span data-i18n="flashcardLabel">${t('flashcardLabel')}</span></span><span>${a.analyzed_at?new Date(a.analyzed_at).toLocaleDateString():''}</span></div>
     <div class="lib-card-tags">${(a.tags||[]).slice(0,4).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
-    <button class="lib-delete" onclick="event.stopPropagation();deleteFromLibrary('${a.id}')" title="Delete">
+    <button class="lib-delete" type="button" title="${t('deleteEntry')}">
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 6l8 8M6 14l8-8"/></svg></button></div>`).join('');
+  grid.querySelectorAll('.lib-card').forEach((card, index) => {
+    const item = filtered[index];
+    card.querySelector('button.lib-card-title').addEventListener('click', () => viewAnalysis(item.id));
+    const remove = card.querySelector('button.lib-delete');
+    remove.setAttribute('aria-label', t('deleteEntry') + ' ' + item.title);
+    remove.addEventListener('click', () => {
+      if (confirm(t('removeEntry'))) deleteFromLibrary(item.id);
+    });
+  });
 }
 
-document.getElementById('librarySearch').oninput = e => renderLibrary(e.target.value);
+const librarySearchNode = document.getElementById('librarySearch');
+if (!(librarySearchNode instanceof HTMLInputElement)) throw new Error('Missing library search');
+const librarySearch = librarySearchNode;
+librarySearch.oninput = () => renderLibrary(librarySearch.value);
 
 function viewAnalysis(id) {
   const a = library.find(x=>x.id===id); if (!a) return;
@@ -1941,7 +2058,7 @@ function deleteFromLibrary(id) {
   localStorage.setItem('pm_library', JSON.stringify(library));
   Object.keys(srData).forEach(k => { if (k.startsWith(id+':')) delete srData[k]; });
   localStorage.setItem('pm_sr', JSON.stringify(srData));
-  renderLibrary(document.getElementById('librarySearch').value);
+  renderLibrary(librarySearch.value);
   updateQuizBadge(); toast(t('deleted'));
 }
 
@@ -1969,8 +2086,9 @@ function validateLibraryBackup(data) {
       ids.add(item.id);
       for (const field of ['tags', 'key_insights', 'quotes', 'action_items'])
         if (item[field] != null && !strings(item[field])) throw new Error('Invalid list');
-      for (const [field, fields] of [['flashcards', ['q', 'a']], ['timestamps', ['time', 'label']],
-                                    ['vocabulary', ['term', 'definition']]])
+      for (const [field, fields] of Object.entries({
+        flashcards: ['q', 'a'], timestamps: ['time', 'label'], vocabulary: ['term', 'definition'],
+      }))
         if (item[field] != null && !records(item[field], fields)) throw new Error('Invalid records');
       for (const field of ['url', 'tldr', 'difficulty', 'model_used', 'analyzed_at'])
         if (item[field] != null && typeof item[field] !== 'string') throw new Error('Invalid text');
@@ -1986,10 +2104,13 @@ function validateLibraryBackup(data) {
   }
 }
 document.getElementById('importFile').onchange = e => {
-  const file = e.target.files[0]; if (!file) return;
+  const input = e.target;
+  if (!input || !('files' in input) || !('value' in input)) return;
+  const file = input.files?.[0]; if (!file) return;
   const reader = new FileReader();
   reader.onload = ev => {
     try {
+      if (typeof ev.target?.result !== 'string') throw new Error('Expected text backup');
       const data = JSON.parse(ev.target.result);
       validateLibraryBackup(data);
       if (data.library) { library = data.library; localStorage.setItem('pm_library', JSON.stringify(library)); }
@@ -1998,7 +2119,7 @@ document.getElementById('importFile').onchange = e => {
       toast(`Imported ${library.length} analyses`, 'success');
     } catch { toast('Invalid file', 'error'); }
   };
-  reader.readAsText(file); e.target.value = '';
+  reader.readAsText(file); input.value = '';
 };
 
 // ─── SM-2 ───
@@ -2021,7 +2142,7 @@ function getDueCards() {
 
 function updateQuizBadge() {
   const due = getDueCards(), badge = document.getElementById('quizBadge');
-  badge.textContent = due.length;
+  badge.textContent = String(due.length);
   badge.classList.toggle('visible', due.length > 0);
 }
 
@@ -2043,22 +2164,28 @@ function showQuizCard() {
   document.getElementById('quizCard').classList.remove('flipped');
   document.getElementById('quizRatings').classList.remove('visible');
   document.getElementById('quizHint').style.display = '';
-  document.getElementById('quizCardLabel').textContent = 'Question';
-  document.getElementById('quizProgressText').textContent = `Card ${quizSession.index+1} / ${quizSession.total}`;
+  const label = document.getElementById('quizCardLabel');
+  label.dataset.i18n = 'question';
+  label.textContent = t(label.dataset.i18n);
+  document.getElementById('quizProgressText').textContent = `${quizSession.index+1} / ${quizSession.total}`;
   document.getElementById('quizSource').textContent = (c.source||'').substring(0,30);
   document.getElementById('quizProgressFill').style.width = ((quizSession.index/quizSession.total)*100)+'%';
+  document.getElementById('quizCard').focus();
 }
 
 document.getElementById('quizCard').onclick = () => {
   const card = document.getElementById('quizCard');
   if (card.classList.contains('flipped')) return;
   card.classList.add('flipped');
-  document.getElementById('quizCardLabel').textContent = 'Answer';
+  const label = document.getElementById('quizCardLabel');
+  label.dataset.i18n = 'answer';
+  label.textContent = t(label.dataset.i18n);
   document.getElementById('quizHint').style.display = 'none';
   document.getElementById('quizRatings').classList.add('visible');
 };
 
-document.querySelectorAll('.rate-btn').forEach(btn => {
+/** @type {NodeListOf<HTMLButtonElement>} */ const ratings = document.querySelectorAll('.rate-btn');
+ratings.forEach(btn => {
   btn.onclick = () => {
     if (!quizSession) return;
     const q = parseInt(btn.dataset.quality), c = quizSession.cards[quizSession.index];
@@ -2075,6 +2202,9 @@ function finishQuiz() {
   document.getElementById('statReviewed').textContent = quizSession.total;
   document.getElementById('statCorrect').textContent = quizSession.correct;
   document.getElementById('statAccuracy').textContent = Math.round((quizSession.correct/quizSession.total)*100)+'%';
+  quizSession = null;
+  document.getElementById('quizRatings').classList.remove('visible');
+  document.getElementById('quizBack').focus();
   updateQuizBadge();
 }
 
@@ -2086,11 +2216,20 @@ function startQuizFromResults() {
 
 // ─── Keyboard ───
 document.addEventListener('keydown', e => {
-  if (e.key==='Enter' && !e.shiftKey && document.getElementById('screenAnalyze').classList.contains('active') && document.activeElement.tagName!=='TEXTAREA') { e.preventDefault(); analyze(); }
-  if (e.key===' ' && document.getElementById('screenQuiz').classList.contains('active')) { e.preventDefault(); document.getElementById('quizCard').click(); }
+  if (e.isComposing || e.defaultPrevented) return;
+  if (e.key === 'Enter' && !e.shiftKey && e.target === document.getElementById('urlInput')
+      && document.getElementById('screenAnalyze').classList.contains('active')) {
+    e.preventDefault();
+    analyze();
+  }
+  if (e.key === ' ' && e.target === document.body
+      && document.getElementById('screenQuiz').classList.contains('active')) {
+    e.preventDefault();
+    document.getElementById('quizCard').click();
+  }
   if (['1','2','3','4'].includes(e.key) && document.getElementById('screenQuiz').classList.contains('active')) {
     const map={'1':'0','2':'2','3':'3','4':'5'};
-    const btn = document.querySelector(`.rate-btn[data-quality="${map[e.key]}"]`);
+    /** @type {HTMLButtonElement | null} */ const btn = document.querySelector(`.rate-btn[data-quality="${map[e.key]}"]`);
     if (btn && document.getElementById('quizRatings').classList.contains('visible')) btn.click();
   }
 });
@@ -2100,7 +2239,20 @@ updateQuizBadge();
 <script>
 /* Telegram Mini App bootstrap — silent no-op outside Telegram */
 (function () {
-  const tg = window.Telegram && window.Telegram.WebApp;
+  /**
+   * @typedef {{
+   *   initData: string, initDataUnsafe?: {user?: unknown}, platform: string, colorScheme: string,
+   *   ready(): void, expand(): void, close(): void, viewportStableHeight?: number, viewportHeight?: number,
+   *   onEvent?: (event: string, fn: () => void) => void,
+   *   BackButton: {show(): void, hide(): void, onClick(fn: () => void): void},
+   *   HapticFeedback?: {notificationOccurred(kind: string): void, impactOccurred(kind: string): void, selectionChanged(): void},
+   *   enableClosingConfirmation(): void, disableClosingConfirmation(): void
+   * }} TelegramApp
+   * @type {typeof window & {Telegram?: {WebApp?: TelegramApp}, tgHaptic?: (kind: string) => void,
+   *   tgConfirmClose?: (on: boolean) => void, tgUser?: unknown, tgInitData?: string}}
+   */
+  const host = window;
+  const tg = host.Telegram?.WebApp;
   if (!tg || !tg.initData) return;
 
   document.body.classList.add('tg-webapp');
@@ -2132,7 +2284,7 @@ updateQuizBadge();
 
   /* Haptics — window.tgHaptic('success'|'error'|'warning'|
                                 'light'|'medium'|'heavy'|'rigid'|'soft'|'tick') */
-  window.tgHaptic = function (kind) {
+  host.tgHaptic = function (kind) {
     const hf = tg.HapticFeedback;
     if (!hf) return;
     try {
@@ -2144,16 +2296,16 @@ updateQuizBadge();
   };
 
   /* Closing confirmation — call window.tgConfirmClose(true) when user has unsaved work */
-  window.tgConfirmClose = function (on) {
+  host.tgConfirmClose = function (on) {
     try { on ? tg.enableClosingConfirmation() : tg.disableClosingConfirmation(); } catch (_) {}
   };
 
   /* Expose user + signed initData for backend HMAC verification */
-  window.tgUser = (tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
-  window.tgInitData = tg.initData;
+  host.tgUser = (tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
+  host.tgInitData = tg.initData;
 
   document.dispatchEvent(new CustomEvent('tg:ready', {
-    detail: { tg: tg, user: window.tgUser, platform: tg.platform, colorScheme: tg.colorScheme }
+    detail: { tg: tg, user: host.tgUser, platform: tg.platform, colorScheme: tg.colorScheme }
   }));
 })();
 </script>
