@@ -50,9 +50,9 @@ def _split_into_chapters(text: str) -> list[dict]:
     # Patterns: "Chapter 1", "Глава 1", "# Heading", "PART I", numbered sections
     chapter_re = re.compile(
         r"^(?:"
-        r"#{1,3}\s+.+|"                        # Markdown headings
+        r"#{1,3}\s+.+|"  # Markdown headings
         r"(?:Chapter|Глава|Часть|Part)\s+[\dIVXLCDM]+[.:)?\s].*|"  # Chapter N
-        r"\d+\.\s+[A-ZА-ЯЁ].{5,80}$"          # "1. Title"
+        r"\d+\.\s+[A-ZА-ЯЁ].{5,80}$"  # "1. Title"
         r")",
         re.MULTILINE | re.IGNORECASE,
     )
@@ -75,6 +75,7 @@ def _split_into_chapters(text: str) -> list[dict]:
 
 async def extract_from_url(url: str) -> ExtractedText:
     """Extract article text from any URL via trafilatura."""
+
     def _extract():
         downloaded = trafilatura.fetch_url(url)
         if not downloaded:
@@ -113,8 +114,11 @@ async def extract_from_url(url: str) -> ExtractedText:
     )
 
 
-async def extract_from_pdf(pdf_data: bytes, filename: str = "document.pdf") -> ExtractedText:
+async def extract_from_pdf(
+    pdf_data: bytes, filename: str = "document.pdf"
+) -> ExtractedText:
     """Extract text from PDF via PyMuPDF."""
+
     def _extract():
         try:
             doc = pymupdf.open(stream=pdf_data, filetype="pdf")
@@ -136,11 +140,18 @@ async def extract_from_pdf(pdf_data: bytes, filename: str = "document.pdf") -> E
 
     text = "\n\n".join(p.strip() for p in pages if p.strip())
     if len(text) < 50:
-        raise ValueError("PDF contains no meaningful text (might be scanned/image-only).")
+        raise ValueError(
+            "PDF contains no meaningful text (might be scanned/image-only)."
+        )
 
     chapters = _split_into_chapters(text)
 
-    logger.info("Extracted PDF: {} pages, {} chars, {} chapters", len(pages), len(text), len(chapters))
+    logger.info(
+        "Extracted PDF: {} pages, {} chars, {} chapters",
+        len(pages),
+        len(text),
+        len(chapters),
+    )
 
     return ExtractedText(
         text=text,
@@ -162,7 +173,9 @@ def _html_to_text(html: str) -> str:
     return soup.get_text(separator="\n", strip=True)
 
 
-def _read_epub_with_fallbacks(epub_data: bytes) -> tuple[epub.EpubBook, dict[str, str | None]]:
+def _read_epub_with_fallbacks(
+    epub_data: bytes,
+) -> tuple[epub.EpubBook, dict[str, str | None]]:
     """Retain fallback metadata from the exact OPF selected by the locked EbookLib reader."""
     import io
 
@@ -177,7 +190,9 @@ def _read_epub_with_fallbacks(epub_data: bytes) -> tuple[epub.EpubBook, dict[str
     manifest = reader.container.findall(
         "{http://www.idpf.org/2007/opf}manifest/{http://www.idpf.org/2007/opf}item"
     )
-    return book, {item.get("id"): item.get("fallback") for item in manifest if item.get("id")}
+    return book, {
+        item.get("id"): item.get("fallback") for item in manifest if item.get("id")
+    }
 
 
 def _epub_document(
@@ -200,52 +215,57 @@ def _epub_document(
     return None
 
 
-async def extract_from_epub(epub_data: bytes, filename: str = "book.epub") -> ExtractedText:
+def _epub_field(book: epub.EpubBook, field: str) -> str:
+    values = book.get_metadata("DC", field)
+    if not values or not values[0]:
+        return ""
+    value = values[0][0]
+    return value if isinstance(value, str) else ""
+
+
+def _epub_content(epub_data: bytes, filename: str) -> tuple[str, str, str, list[dict]]:
+    book, fallbacks = _read_epub_with_fallbacks(epub_data)
+    items = {item.get_id(): item for item in book.get_items()}
+
+    # Metadata
+    title = _epub_field(book, "title")
+    author = _epub_field(book, "creator")
+
+    # Extract chapters from spine order (the reading order)
+    chapters: list[dict] = []
+    full_parts: list[str] = []
+
+    for idref, linear in book.spine:
+        if linear == "no":
+            continue
+        item = _epub_document(idref, items, fallbacks)
+        if item is None:
+            continue
+        html = item.get_content().decode("utf-8", errors="replace")
+        text = _html_to_text(html)
+        if len(text.strip()) < 30:
+            continue
+
+        # Try to extract chapter title from first heading
+        soup = BeautifulSoup(html, "html.parser")
+        heading = soup.find(["h1", "h2", "h3"])
+        chapter_title = heading.get_text(strip=True) if heading else item.get_name()
+
+        chapters.append({"title": chapter_title, "text": text.strip()})
+        full_parts.append(text.strip())
+
+    full_text = "\n\n".join(full_parts)
+    return full_text, title or filename.replace(".epub", ""), author, chapters
+
+
+async def extract_from_epub(
+    epub_data: bytes, filename: str = "book.epub"
+) -> ExtractedText:
     """Extract text from EPUB with chapter-level structure."""
-    def _extract() -> tuple[str, str, list[dict]]:
-        book, fallbacks = _read_epub_with_fallbacks(epub_data)
-        items = {item.get_id(): item for item in book.get_items()}
 
-        # Metadata
-        title = ""
-        author = ""
-        try:
-            titles = book.get_metadata("DC", "title")
-            if titles:
-                title = titles[0][0]
-            creators = book.get_metadata("DC", "creator")
-            if creators:
-                author = creators[0][0]
-        except Exception:
-            pass
-
-        # Extract chapters from spine order (the reading order)
-        chapters: list[dict] = []
-        full_parts: list[str] = []
-
-        for idref, linear in book.spine:
-            if linear == "no":
-                continue
-            item = _epub_document(idref, items, fallbacks)
-            if item is None:
-                continue
-            html = item.get_content().decode("utf-8", errors="replace")
-            text = _html_to_text(html)
-            if len(text.strip()) < 30:
-                continue
-
-            # Try to extract chapter title from first heading
-            soup = BeautifulSoup(html, "html.parser")
-            heading = soup.find(["h1", "h2", "h3"])
-            chapter_title = heading.get_text(strip=True) if heading else item.get_name()
-
-            chapters.append({"title": chapter_title, "text": text.strip()})
-            full_parts.append(text.strip())
-
-        full_text = "\n\n".join(full_parts)
-        return full_text, title or filename.replace(".epub", ""), author, chapters
-
-    full_text, title, author, chapters = await asyncio.to_thread(_extract)
+    full_text, title, author, chapters = await asyncio.to_thread(
+        _epub_content, epub_data, filename
+    )
 
     if not full_text or len(full_text) < 50:
         raise ValueError("EPUB contains no meaningful text.")

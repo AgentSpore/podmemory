@@ -64,6 +64,7 @@ async def test_fallback_audio_survives_completed_stream(
         assert response.headers["content-type"] == "audio/mpeg"
         assert (await client.get(fallback["data"]["audio_url"])).status_code == 404
     transcribe.assert_awaited_once_with(AUDIO, "vimeo_audio.m4a")
+    assert isinstance(analyze.analyze_transcript, AsyncMock)
     analyze.analyze_transcript.assert_not_awaited()
     assert not audio_source.exists()
     assert not audio_source.parent.exists()
@@ -113,6 +114,7 @@ async def test_server_owned_audio_is_released(audio_source, monkeypatch, outcome
     elif outcome == "unreadable":
         audio_source.unlink()
     monkeypatch.setattr(analyze, "transcribe_with_groq", transcribe)
+    assert isinstance(analyze.analyze_transcript, AsyncMock)
     analyze.analyze_transcript.return_value = {"title": "Synthetic analysis"}
     stages = [event["stage"] for event in await collect_stream()]
     assert stages[-1] == ("done" if outcome == "success" else "error")
@@ -234,6 +236,7 @@ async def test_failed_file_send_releases_audio(audio_source, failure):
 @pytest.mark.asyncio
 async def test_expiry_cannot_delete_active_response(audio_source):
     audio_id = analyze._offer_temp_audio(audio_source)
+    assert audio_id is not None
     _, timer = analyze._temp_audio[audio_id]
     response = await analyze.get_temp_audio(audio_id)
     assert timer.cancelled()
@@ -268,6 +271,7 @@ async def test_only_one_concurrent_claim_succeeds(audio_source):
 @pytest.mark.asyncio
 async def test_missing_file_returns_404_and_cancels_expiry(audio_source):
     audio_id = analyze._offer_temp_audio(audio_source)
+    assert audio_id is not None
     _, timer = analyze._temp_audio[audio_id]
     audio_source.unlink()
     async with httpx.AsyncClient(

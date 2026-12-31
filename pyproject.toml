@@ -2,7 +2,7 @@
 name = "podmemory"
 version = "0.1.0"
 description = "Video knowledge extraction — any video → AI analysis + flashcards + spaced repetition"
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.34",
@@ -19,6 +19,7 @@ dependencies = [
     "pymupdf>=1.25",
     "ebooklib>=0.18",
     "beautifulsoup4>=4.12",
+    "soupsieve>=4.0",
 ]
 
 [project.optional-dependencies]

@@ -1,9 +1,11 @@
 from pydantic import BaseModel, StrictBool, model_validator
 
+PUBLIC_CHOICE = "apiaifree:free-ai"
 VIREONIX_CHOICE = "vireonix:auto"
 
 
 class AnalyzeRequest(BaseModel):
+    apiaifree_consent: StrictBool = False
     vireonix_consent: StrictBool = False
     url: str = ""
     text: str = ""
@@ -12,6 +14,8 @@ class AnalyzeRequest(BaseModel):
 
     @model_validator(mode="after")
     def check_consent(self) -> "AnalyzeRequest":
+        if self.apiaifree_consent != (self.model == PUBLIC_CHOICE):
+            raise ValueError("API AI Free requires explicit selection and consent.")
         if self.vireonix_consent != (self.model == VIREONIX_CHOICE):
             raise ValueError("Vireonix requires explicit selection and consent.")
         return self

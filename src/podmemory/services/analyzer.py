@@ -13,11 +13,17 @@ import httpx
 from loguru import logger
 
 from ..core.config import settings
-from ..schemas.analysis import VIREONIX_CHOICE
-from . import groq_analysis, readiness, vireonix
+from ..schemas.analysis import PUBLIC_CHOICE, VIREONIX_CHOICE, AnalysisResponse
+from . import apiaifree, groq_analysis, readiness, vireonix
 from .transcript import Transcript
-from .model_catalog import cached_free_models, filter_allowed_models, preselected_model
+from .model_catalog import (
+    cached_free_models,
+    fetch_free_models,
+    filter_allowed_models,
+    preselected_model,
+)
 
+FREE_ROUTER = "openrouter/free"
 GROQ_CHOICE = "groq:openai/gpt-oss-20b"
 _ACCOUNT_STATUSES = (401, 402)  # Our key or balance, whichever model was asked.
 
@@ -91,8 +97,12 @@ class AnalysisError(Exception):
     public_message = "Analysis failed. Try a different model."
 
     def __init__(
-        self, message: str, *, outcome: str = "bad_answer",
-        status: int | None = None, public_message: str = "",
+        self,
+        message: str,
+        *,
+        outcome: str = "bad_answer",
+        status: int | None = None,
+        public_message: str = "",
     ) -> None:
         super().__init__(message)
         self.outcome = outcome  # Or "provider_failed", "refused": see readiness.
@@ -107,9 +117,13 @@ class ProviderAccessError(AnalysisError):
     public_message = "Analysis is temporarily unavailable. Please try again later."
 
 
-def _cache_key(text: str, model: str) -> str:
-    h = hashlib.md5(f"{model}:{text[:5000]}".encode()).hexdigest()
-    return h
+def _cache_key(transcript: Transcript, model: str, source_type: str) -> str:
+    """Separate complete inputs, including the timing used for video prompts."""
+    last_start = transcript.segments[-1].get("start") if transcript.segments else None
+    context = (model, source_type, transcript.source, transcript.language, last_start)
+    digest = hashlib.sha256(json.dumps(context).encode())
+    digest.update(transcript.text.encode())
+    return digest.hexdigest()
 
 
 def _cache_get(key: str) -> dict | None:
@@ -145,7 +159,8 @@ def smart_truncate(text: str, max_chars: int = 14000) -> str:
 
     tail = text[-tail_budget:]
     sentence_positions = [
-        pos for pos in (tail.find(". "), tail.find("! "), tail.find("? "), tail.find("\n"))
+        pos
+        for pos in (tail.find(". "), tail.find("! "), tail.find("? "), tail.find("\n"))
         if pos >= 0
     ]
     first_sentence = min(sentence_positions) if sentence_positions else tail_budget
@@ -158,6 +173,12 @@ def smart_truncate(text: str, max_chars: int = 14000) -> str:
 
 def _status_error(code: int) -> AnalysisError:
     """Keep the code only: the provider's body must not reach exceptions or logs."""
+    if code == 401:
+        return ProviderAccessError(
+            "Analysis provider rejected authorization (401).",
+            outcome="provider_failed",
+            status=401,
+        )
     outcome = "provider_failed" if vireonix.is_provider_fault(code) else "refused"
     return AnalysisError(f"LLM error ({code})", outcome=outcome, status=code)
 
@@ -178,11 +199,6 @@ async def _call_llm(model: str, messages: list[dict]) -> str:
             },
         )
 
-        if resp.status_code == 401:
-            raise ProviderAccessError(
-                "Analysis provider rejected authorization (401).",
-                outcome="provider_failed", status=401,
-            )
         if resp.status_code != 200:
             # The status decides: an error page need not be JSON.
             raise _status_error(resp.status_code)
@@ -194,30 +210,36 @@ async def _call_llm(model: str, messages: list[dict]) -> str:
             if isinstance(code, int):
                 raise _status_error(code)
             raise AnalysisError("LLM error inside a 200 response")
-        return body["choices"][0]["message"]["content"]
+        choice = body["choices"][0]
+        if choice.get("finish_reason") == "content_filter" or choice["message"].get(
+            "refusal"
+        ):
+            raise AnalysisError("Model refused the request", outcome="refused")
+        return choice["message"]["content"]
 
 
-def _parse_llm_response(content: str, model: str, transcript: Transcript, source_type: str) -> dict:
+def _parse_llm_response(
+    content: str, model: str, transcript: Transcript, source_type: str
+) -> dict:
     # Strip only outer Markdown fences. Code examples inside JSON are study material.
-    fenced = re.fullmatch(r"\s*```(?:json)?\s*(.*?)\s*```\s*", content, re.DOTALL | re.IGNORECASE)
+    fenced = re.fullmatch(
+        r"\s*```(?:json)?\s*(.*?)\s*```\s*", content, re.DOTALL | re.IGNORECASE
+    )
     if fenced:
         content = fenced.group(1)
-    result = json.loads(content)
-
-    for field in ["title", "tldr", "key_insights", "flashcards"]:
-        if field not in result:
-            raise AnalysisError(f"LLM response missing field: {field}")
-
-    if not result["flashcards"]:
+    try:
+        analysis = AnalysisResponse.model_validate_json(content)
+    except ValueError:
+        # Validation details can contain private text echoed by the model.
+        raise AnalysisError("Invalid analysis response") from None
+    if not analysis.flashcards or any(
+        not card.q.strip() or not card.a.strip() for card in analysis.flashcards
+    ):
         raise AnalysisError("LLM returned empty flashcards")
 
-    result.setdefault("timestamps", [])
-    result.setdefault("vocabulary", [])
-    result.setdefault("quotes", [])
-    result.setdefault("action_items", [])
-    result.setdefault("tags", [])
-    result.setdefault("difficulty", "intermediate")
-
+    result = analysis.model_dump()
+    if "difficulty" not in analysis.model_fields_set:
+        result["difficulty"] = "intermediate"
     result["source_type"] = source_type
     result["model_used"] = model
     result["transcript_source"] = transcript.source
@@ -274,6 +296,19 @@ Generate a comprehensive analysis with flashcards, vocabulary terms, and memorab
     return _TEXT_PROMPT, user_prompt
 
 
+async def _public_summary(transcript: Transcript, source_type: str) -> dict:
+    try:
+        content = await apiaifree.analyze(transcript.text)
+    except vireonix.Unavailable as exc:
+        message = "API AI Free is unavailable. Please try again later."
+        if isinstance(exc, vireonix.TooLong):
+            message = exc.public_message
+        raise AnalysisError(
+            "Public summary failed", outcome=exc.outcome, public_message=message
+        ) from None
+    return _parse_llm_response(content, PUBLIC_CHOICE, transcript, source_type)
+
+
 async def _analyze_vireonix(transcript: Transcript, source_type: str) -> dict:
     if not settings.vireonix_enabled:
         raise ProviderAccessError("Vireonix is disabled.", outcome="refused")
@@ -281,7 +316,9 @@ async def _analyze_vireonix(transcript: Transcript, source_type: str) -> dict:
         content = await vireonix.analyze(transcript.text)
     except vireonix.Unavailable as exc:
         raise AnalysisError(
-            "Vireonix analysis failed", outcome=exc.outcome, public_message=exc.public_message
+            "Vireonix analysis failed",
+            outcome=exc.outcome,
+            public_message=exc.public_message,
         ) from None
     return _parse_llm_response(content, VIREONIX_CHOICE, transcript, source_type)
 
@@ -290,17 +327,21 @@ async def _analyze_groq(transcript: Transcript, source_type: str) -> dict:
     if not settings.groq_analysis_available:
         raise ProviderAccessError("Groq analysis is unavailable.", outcome="refused")
     try:
-        content = await groq_analysis.analyze(transcript.text, settings.groq_analysis_key.strip())
+        content = await groq_analysis.analyze(
+            transcript.text, settings.groq_analysis_key.strip()
+        )
     except groq_analysis.GroqError as exc:
         raise AnalysisError(
-            "Groq analysis failed", outcome=exc.outcome, public_message=exc.public_message
+            "Groq analysis failed",
+            outcome=exc.outcome,
+            public_message=exc.public_message,
         ) from None
     return _parse_llm_response(content, GROQ_CHOICE, transcript, source_type)
 
 
 def _is_our_model(model: str) -> bool:
     """Configured or preselected by the page, as opposed to a visitor's own pick."""
-    reserved = {GROQ_CHOICE, VIREONIX_CHOICE}
+    reserved = {PUBLIC_CHOICE, GROQ_CHOICE, VIREONIX_CHOICE}
     preselected = preselected_model(cached_free_models(), settings.llm_model, reserved)
     return (model or settings.llm_model) in (settings.llm_model, preselected)
 
@@ -312,9 +353,15 @@ def _counts_against(exc: AnalysisError, provider: str, model: str) -> bool:
     return exc.status != 403 and _is_our_model(model)
 
 
-async def analyze_transcript(transcript: Transcript, model: str = "", source_type: str = "") -> dict:
+async def analyze_transcript(
+    transcript: Transcript, model: str = "", source_type: str = ""
+) -> dict:
     """Analyze content. source_type: 'video' (default), 'article', 'pdf', 'text'."""
-    provider = {VIREONIX_CHOICE: "vireonix", GROQ_CHOICE: "groq"}.get(model, "openrouter")
+    provider = {
+        PUBLIC_CHOICE: "apiaifree",
+        VIREONIX_CHOICE: "vireonix",
+        GROQ_CHOICE: "groq",
+    }.get(model, "openrouter")
     try:
         result, cached = await _analyze(transcript, model, source_type)
     except asyncio.CancelledError:
@@ -333,20 +380,29 @@ async def analyze_transcript(transcript: Transcript, model: str = "", source_typ
     return result
 
 
-async def _analyze(transcript: Transcript, model: str, source_type: str) -> tuple[dict, bool]:
-    """Return the analysis and whether it came from the cache."""
-    if not source_type:
-        source_type = "video" if transcript.source in (
-            "youtube_auto", "youtube_manual", "groq_whisper",
-        ) or "groq_whisper" in transcript.source or "subtitles" in transcript.source else "text"
+def _source_kind(source: str) -> str:
+    if source in {"youtube_auto", "youtube_manual"}:
+        return "video"
+    return "video" if "groq_whisper" in source or "subtitles" in source else "text"
 
+
+async def _analyze(
+    transcript: Transcript, model: str, source_type: str
+) -> tuple[dict, bool]:
+    """Return the analysis and whether it came from the cache."""
+    source_type = source_type or _source_kind(transcript.source)
+
+    if settings.apiaifree_only or model == PUBLIC_CHOICE:
+        if not settings.apiaifree_only or model != PUBLIC_CHOICE:
+            raise AnalysisError("Model is not available.", outcome="refused")
+        return await _public_summary(transcript, source_type), False
     if model == VIREONIX_CHOICE:
         return await _analyze_vireonix(transcript, source_type), False
     if model == GROQ_CHOICE:
         return await _analyze_groq(transcript, source_type), False
 
     used_model = model or settings.llm_model
-    if used_model in {GROQ_CHOICE, VIREONIX_CHOICE}:
+    if used_model in {PUBLIC_CHOICE, GROQ_CHOICE, VIREONIX_CHOICE}:
         raise AnalysisError("Provider requires explicit selection.", outcome="refused")
     if not await filter_allowed_models([used_model], settings.llm_model):
         raise AnalysisError("Model is not available.", outcome="refused")
@@ -356,7 +412,7 @@ async def _analyze(transcript: Transcript, model: str, source_type: str) -> tupl
             outcome="refused",
         )
 
-    ck = _cache_key(transcript.text, used_model)
+    ck = _cache_key(transcript, used_model, source_type)
     cached = _cache_get(ck)
     if cached:
         logger.info("Cache hit for model={}", used_model)
@@ -374,7 +430,9 @@ async def _analyze(transcript: Transcript, model: str, source_type: str) -> tupl
     ]
 
     models_to_try = [used_model] + [m for m in FALLBACK_MODELS if m != used_model]
-    result = await _analyze_with_models(models_to_try, messages, transcript, source_type)
+    result = await _analyze_with_models(
+        models_to_try, messages, transcript, source_type
+    )
     _cache_put(ck, result)
     return result, False
 
@@ -406,30 +464,49 @@ def _final_error(errors: list[AnalysisError]) -> AnalysisError:
     return last
 
 
+async def _fallback_candidates(models: list[str], error: AnalysisError) -> list[str]:
+    """Resolve alternatives only on failure, keeping the free router strictly free."""
+    if models[0] != FREE_ROUTER:
+        return await filter_allowed_models(models[1:], settings.llm_model)
+    if error.status not in (None, 408, 500, 502, 503, 504):
+        return []
+    # Reserve room for the truncated source, prompt and 4,000 output tokens.
+    for entry in await fetch_free_models():
+        name, context = entry["id"], entry["context_length"]
+        if (
+            isinstance(name, str)
+            and name.endswith(":free")
+            and isinstance(context, int)
+            and context >= 20_000
+        ):
+            return [name]
+    return []
+
+
 async def _analyze_with_models(
-    models_to_try: list[str], messages: list[dict], transcript: Transcript, source_type: str,
+    models_to_try: list[str],
+    messages: list[dict],
+    transcript: Transcript,
+    source_type: str,
 ) -> dict:
     errors: list[AnalysisError] = []
-    allowed_fallbacks = []
-    for i, m in enumerate(models_to_try):
-        if i == 1:
-            allowed_fallbacks = await filter_allowed_models(models_to_try[1:], settings.llm_model)
-        if i > 0 and m not in allowed_fallbacks:
-            continue
+    candidates = models_to_try[:1]
+    while candidates:
+        model = candidates.pop(0)
         try:
-            if i > 0:
-                logger.warning("Fallback to model: {}", m)
-
-            content = await _call_llm(m, messages)
-            result = _parse_llm_response(content, m, transcript, source_type)
-
-            return result
-
+            content = await _call_llm(model, messages)
+            return _parse_llm_response(content, model, transcript, source_type)
         except ProviderAccessError:
             raise
-        except (AnalysisError, json.JSONDecodeError, httpx.TimeoutException, Exception) as e:
-            errors.append(_as_analysis_error(e))
-            if i < len(models_to_try) - 1:
-                logger.warning("Model {} failed: {} — trying next", m, errors[-1])
+        except Exception as exc:
+            error = _as_analysis_error(exc)
+            errors.append(error)
+
+        if error.status == 403 or (error.outcome == "refused" and error.status is None):
+            break
+        if len(errors) == 1:
+            candidates = await _fallback_candidates(models_to_try, error)
+        if candidates:
+            logger.warning("Model {} failed: {} — trying next", model, error)
 
     raise _final_error(errors)

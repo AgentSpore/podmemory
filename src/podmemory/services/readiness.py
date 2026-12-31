@@ -14,7 +14,7 @@ import httpx
 from loguru import logger
 
 from ..core.config import settings
-from . import vireonix
+from . import apiaifree, vireonix
 
 _OPENROUTER_PROBE = "https://openrouter.ai/api/v1/key"
 _GROQ_PROBE = "https://api.groq.com/openai/v1/models"
@@ -43,7 +43,9 @@ class Readiness:
         elif outcome == "provider_failed":
             self._failures[provider] = self._failures.get(provider, 0) + 1
             if self._failures[provider] >= self.FAILURE_LIMIT:
-                logger.warning("readiness provider={} error=consecutive_failures", provider)
+                logger.warning(
+                    "readiness provider={} error=consecutive_failures", provider
+                )
 
     async def ready(self) -> bool:
         async with self._lock:
@@ -55,6 +57,11 @@ class Readiness:
 
     def _can_analyze(self) -> bool:
         """Local state of the enabled providers, never cached with the probes."""
+        if settings.apiaifree_only:
+            return (
+                apiaifree.budget.available()
+                and self._failures.get("apiaifree", 0) < self.FAILURE_LIMIT
+            )
         enabled = {
             "openrouter": bool(settings.openrouter_api_key),
             "groq": settings.groq_analysis_enabled,
@@ -72,7 +79,15 @@ class Readiness:
         # Exactly what the real calls send, so a key they cannot use fails here too.
         openrouter = settings.openrouter_api_key
         transcription = settings.groq_api_key
-        if not (openrouter or settings.groq_analysis_enabled or settings.vireonix_enabled):
+        if settings.apiaifree_only:
+            ok = await self._probe("apiaifree", apiaifree.MODELS_URL, None)
+            return ok and (
+                not transcription
+                or await self._probe("groq_transcription", _GROQ_PROBE, transcription)
+            )
+        if not (
+            openrouter or settings.groq_analysis_enabled or settings.vireonix_enabled
+        ):
             logger.warning("readiness provider=none error=no_analysis_provider")
             return False
         probes = []
@@ -100,7 +115,9 @@ class Readiness:
                 ) as client:
                     status = (await client.get(url, headers=headers)).status_code
         except (httpx.HTTPError, TimeoutError, ValueError) as exc:
-            logger.warning("readiness provider={} error={}", provider, type(exc).__name__)
+            logger.warning(
+                "readiness provider={} error={}", provider, type(exc).__name__
+            )
             return False
         if status != 200:
             logger.warning("readiness provider={} error=http_{}", provider, status)

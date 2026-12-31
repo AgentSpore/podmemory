@@ -36,9 +36,12 @@ def test_access_log_hides_the_video_id():
     server = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "podmemory.main:app", "--port", str(port)],
         env={**os.environ, "PYTHONPATH": str(SOURCE)},
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
     )
     try:
+        assert server.stdout is not None
         for line in server.stdout:
             if "Uvicorn running" in line:
                 break
@@ -54,16 +57,23 @@ def test_access_log_hides_the_video_id():
 
 def test_unexpected_download_error_is_502(client, monkeypatch, logs):
     failure = AsyncMock(side_effect=ValueError(MARKER))
-    monkeypatch.setattr(audio_transcript, "fetch_subtitles", AsyncMock(return_value=None))
+    monkeypatch.setattr(
+        audio_transcript, "fetch_subtitles", AsyncMock(return_value=None)
+    )
     monkeypatch.setattr(audio_transcript, "download_audio", failure)
     response = client.post("/api/analyze", json={"url": URL})
-    assert (response.status_code, response.json()["detail"]) == (502, "Failed to download vimeo video")
+    assert (response.status_code, response.json()["detail"]) == (
+        502,
+        "Failed to download vimeo video",
+    )
     assert MARKER not in logs() and "ValueError" in logs()
 
 
 @pytest.mark.parametrize("path", ["/api/analyze", "/api/analyze-stream"])
 def test_unexpected_link_check_error(client, monkeypatch, logs, path):
-    monkeypatch.setattr(analyze, "extractor_url", MagicMock(side_effect=ValueError(MARKER)))
+    monkeypatch.setattr(
+        analyze, "extractor_url", MagicMock(side_effect=ValueError(MARKER))
+    )
     response = client.post(path, json={"url": URL})
     if path == "/api/analyze":
         assert response.status_code == 502
@@ -73,9 +83,15 @@ def test_unexpected_link_check_error(client, monkeypatch, logs, path):
     assert MARKER not in response.text + logs() and "ValueError" in logs()
 
 
-@pytest.mark.parametrize("name, suffix", [
-    ("a.m4a", ".m4a"), ("a.urlmarker-long", ".mp3"), ("a.a b", ".mp3"), ("a", ".mp3"),
-])
+@pytest.mark.parametrize(
+    "name, suffix",
+    [
+        ("a.m4a", ".m4a"),
+        ("a.urlmarker-long", ".mp3"),
+        ("a.a b", ".mp3"),
+        ("a", ".mp3"),
+    ],
+)
 def test_temp_file_suffix(monkeypatch, client, groq, name, suffix):
     monkeypatch.setattr(audio_transcript.settings, "groq_api_key", "synthetic")
     groq.return_value = httpx.Response(200, json={"text": "words"})
@@ -84,9 +100,14 @@ def test_temp_file_suffix(monkeypatch, client, groq, name, suffix):
 
 
 def test_unexpected_upload_error_is_502(client, monkeypatch, logs):
-    monkeypatch.setattr(analyze, "transcribe_with_groq", AsyncMock(side_effect=OSError(MARKER)))
+    monkeypatch.setattr(
+        analyze, "transcribe_with_groq", AsyncMock(side_effect=OSError(MARKER))
+    )
     response = upload(client)
-    assert (response.status_code, response.json()["detail"]) == (502, "Transcription failed")
+    assert (response.status_code, response.json()["detail"]) == (
+        502,
+        "Transcription failed",
+    )
     assert MARKER not in logs() and "OSError" in logs()
 
 
@@ -97,10 +118,13 @@ def test_rate_limit_on_both_models(client, audio, groq):
     groq.reset_mock()
     assert stream(client)[-1]["stage"] == "groq_fallback"
     assert groq.call_count == 2
+    assert isinstance(audio_transcript.asyncio.sleep, AsyncMock)
     audio_transcript.asyncio.sleep.assert_awaited()
 
 
-@pytest.mark.parametrize("payload", [{"text": 5}, {"text": ["words"]}, {"text": None}, {}])
+@pytest.mark.parametrize(
+    "payload", [{"text": 5}, {"text": ["words"]}, {"text": None}, {}]
+)
 def test_reply_without_text_is_unavailable(client, audio, groq, payload):
     groq.return_value = httpx.Response(200, json=payload)
     assert upload(client).json() == {"detail": "GROQ_UNAVAILABLE"}
@@ -111,7 +135,10 @@ def test_non_ascii_key_is_unavailable(client, monkeypatch, logs):
     monkeypatch.setattr(audio_transcript.settings, "groq_api_key", "key-é-marker")
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", AsyncMock())
     response = upload(client)
-    assert (response.status_code, response.json()["detail"]) == (503, "GROQ_UNAVAILABLE")
+    assert (response.status_code, response.json()["detail"]) == (
+        503,
+        "GROQ_UNAVAILABLE",
+    )
     assert "marker" not in logs()
 
 
@@ -129,7 +156,10 @@ def test_broken_pdf_prints_nothing(tmp_path):
     )
     result = subprocess.run(
         [sys.executable, "-c", code, str(tmp_path / "a.pdf")],
-        env={**os.environ, "PYTHONPATH": str(SOURCE)}, capture_output=True, text=True, timeout=60,
+        env={**os.environ, "PYTHONPATH": str(SOURCE)},
+        capture_output=True,
+        text=True,
+        timeout=60,
     )
     output = result.stdout + result.stderr
     assert result.returncode == 0 and "Extracted PDF" in output

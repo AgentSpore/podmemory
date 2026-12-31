@@ -11,7 +11,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from loguru import logger
+from urllib.parse import parse_qs, urlsplit
+
+import youtube_transcript_api as youtube
+from requests import PreparedRequest, Response, Session
+
+from .url_guard import FetchBusy, run_fetch
 
 # Noise patterns in YouTube auto-generated subtitles
 _NOISE_PATTERNS = re.compile(
@@ -30,21 +35,47 @@ class Transcript:
     language: str
 
 
-def extract_youtube_id(url: str) -> str | None:
-    patterns = [
-        r"(?:v=|/v/|youtu\.be/)([a-zA-Z0-9_-]{11})",
-        r"(?:embed/)([a-zA-Z0-9_-]{11})",
-        r"(?:shorts/)([a-zA-Z0-9_-]{11})",
-    ]
-    for p in patterns:
-        m = re.search(p, url)
-        if m:
-            return m.group(1)
-    return None
+_YOUTUBE_HOSTS = {
+    "youtube.com",
+    "www.youtube.com",
+    "m.youtube.com",
+    "music.youtube.com",
+    "youtube-nocookie.com",
+    "www.youtube-nocookie.com",
+    "youtu.be",
+    "www.youtu.be",
+}
 
 
 def is_youtube_url(url: str) -> bool:
-    return extract_youtube_id(url) is not None
+    """Recognize even malformed links on YouTube so they never become articles."""
+    try:
+        return (
+            urlsplit(url if "://" in url else f"https://{url}").hostname
+            in _YOUTUBE_HOSTS
+        )
+    except ValueError:
+        return False
+
+
+def extract_youtube_id(url: str) -> str | None:
+    """Accept exactly one video ID on a known YouTube host."""
+    if not is_youtube_url(url):
+        return None
+    parts = urlsplit(url if "://" in url else f"https://{url}")
+    if parts.scheme not in ("https", "http") or parts.username is not None:
+        return None
+    path = parts.path.rstrip("/")
+    if parts.hostname in ("youtu.be", "www.youtu.be"):
+        candidate = path.removeprefix("/")
+    elif path == "/watch":
+        ids = parse_qs(parts.query, keep_blank_values=True).get("v", [])
+        candidate = ids[0] if len(ids) == 1 else ""
+    else:
+        prefix, _, candidate = path.rpartition("/")
+        if prefix not in ("/v", "/embed", "/shorts", "/live"):
+            return None
+    return candidate if re.fullmatch(r"[a-zA-Z0-9_-]{11}", candidate) else None
 
 
 # Platforms supported via yt-dlp (audio download + Groq Whisper)
@@ -53,7 +84,9 @@ _SUPPORTED_PLATFORMS = {
     "rutube": re.compile(r"rutube\.ru/video/", re.IGNORECASE),
     "dzen": re.compile(r"dzen\.ru/(?:video|watch)", re.IGNORECASE),
     "ok": re.compile(r"ok\.ru/video/", re.IGNORECASE),
-    "yandex_music": re.compile(r"music\.yandex\.(?:ru|com)/album/.+/track/", re.IGNORECASE),
+    "yandex_music": re.compile(
+        r"music\.yandex\.(?:ru|com)/album/.+/track/", re.IGNORECASE
+    ),
     "twitch": re.compile(r"(?:twitch\.tv/|clips\.twitch\.tv/)", re.IGNORECASE),
     "vimeo": re.compile(r"vimeo\.com/\d+", re.IGNORECASE),
     "soundcloud": re.compile(r"soundcloud\.com/", re.IGNORECASE),
@@ -75,79 +108,57 @@ def detect_platform(url: str) -> str | None:
     return None
 
 
+class MissingCaptions(ValueError):
+    """Only a confirmed absence of captions allows trying audio."""
+
+
+class RestrictedVideo(ValueError):
+    """A video or its transcript cannot be accessed."""
+
+
+class _CaptionSession(Session):
+    """A timed-out caller must not leave a worker waiting forever."""
+
+    def send(self, request: PreparedRequest, **kwargs: object) -> Response:
+        kwargs["timeout"] = (5, 10)
+        return super().send(request, **kwargs)
+
+
+def _read_captions(video_id: str) -> Transcript:
+    with _CaptionSession() as session:
+        api = youtube.YouTubeTranscriptApi(http_client=session)
+        # Prefer manual transcripts, then auto-generated
+        tracks = list(api.list(video_id))
+        if not tracks:
+            raise MissingCaptions
+        track = min(tracks, key=lambda item: item.is_generated)
+        snippets = list(track.fetch())
+    segments = [{"start": s.start, "text": s.text} for s in snippets]
+    raw = " ".join(s.text for s in snippets)
+    text = clean_transcript(raw) if track.is_generated else raw.strip()
+    if not text:
+        raise MissingCaptions
+    source = "youtube_auto" if track.is_generated else "youtube_manual"
+    return Transcript(text, segments, source, track.language_code)
+
 
 async def get_youtube_transcript(url: str) -> Transcript:
-    from youtube_transcript_api import YouTubeTranscriptApi
-
+    """Read captions in the bounded fetch pool and redact upstream errors."""
     video_id = extract_youtube_id(url)
     if not video_id:
         raise ValueError("Invalid YouTube URL. Check the link and try again.")
-
     try:
-        yt = YouTubeTranscriptApi()
-        transcript_list = yt.list(video_id)
-    except Exception as e:
-        msg = str(e)
-        if "unplayable" in msg.lower() or "unavailable" in msg.lower() or "not available" in msg.lower():
-            raise ValueError(
-                "This video is unavailable or restricted. "
-                "Try uploading the audio/video file instead."
-            )
-        if "no transcript" in msg.lower() or "could not retrieve" in msg.lower():
-            raise ValueError(
-                "No subtitles found for this video. "
-                "Try uploading the audio/video file — it will be transcribed in your browser."
-            )
-        raise ValueError("Could not get transcript.")
-
-    # Prefer manual transcripts, then auto-generated
-    transcript_obj = None
-    source = "youtube_auto"
-    lang = "en"
-
-    try:
-        for t in transcript_list:
-            if not t.is_generated:
-                transcript_obj = t
-                source = "youtube_manual"
-                lang = t.language_code
-                break
-    except Exception as e:
-        logger.warning("Error iterating manual transcripts: {}", type(e).__name__)
-
-    if transcript_obj is None:
-        try:
-            for t in transcript_list:
-                transcript_obj = t
-                source = "youtube_auto"
-                lang = t.language_code
-                break
-        except Exception as e:
-            logger.warning("Error iterating auto transcripts: {}", type(e).__name__)
-
-    if transcript_obj is None:
+        return await run_fetch(_read_captions, video_id, timeout=30)
+    except (youtube.TranscriptsDisabled, youtube.NoTranscriptFound, MissingCaptions):
+        raise MissingCaptions("No subtitles found for this video.") from None
+    except (youtube.VideoUnavailable, youtube.VideoUnplayable, youtube.AgeRestricted):
+        raise RestrictedVideo("This video is unavailable or restricted.") from None
+    except FetchBusy:
+        raise
+    except Exception:
         raise ValueError(
-            "No subtitles found for this video. "
-            "Try uploading the audio/video file instead."
-        )
-
-    snippets = transcript_obj.fetch()
-    segments = []
-    full_text_parts = []
-
-    for s in snippets:
-        segments.append({"start": s.start, "text": s.text})
-        full_text_parts.append(s.text)
-
-    raw_text = " ".join(full_text_parts)
-    cleaned = clean_transcript(raw_text) if source == "youtube_auto" else raw_text
-
-    return Transcript(
-        text=cleaned,
-        segments=segments,
-        source=source,
-        language=lang,
-    )
+            "Could not retrieve YouTube subtitles. Try again or upload an authorized file."
+        ) from None
 
 
 def clean_transcript(text: str) -> str:

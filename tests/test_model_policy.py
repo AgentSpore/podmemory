@@ -3,6 +3,7 @@
 import asyncio
 import json
 from types import SimpleNamespace
+from typing import NotRequired, TypedDict
 
 import httpx
 import pytest
@@ -33,13 +34,24 @@ def catalog_entries():
     ]
 
 
+class ProviderState(TypedDict):
+    calls: list[str]
+    fail_models: set[str]
+    catalog_calls: int
+    fail_catalog: bool
+    clock: float
+    catalog_gate: asyncio.Event | None
+    catalog_entered: asyncio.Event
+    unauthorized: NotRequired[bool]
+
+
 @pytest.fixture
 def provider(monkeypatch, catalog_entries):
     monkeypatch.setattr(analyzer.settings, "openrouter_api_key", "synthetic-test-only")
     monkeypatch.setattr(analyzer.settings, "llm_model", "operator/default")
     analyzer._analysis_cache.clear()
     monkeypatch.setattr(model_catalog, "_models_cache", None)
-    state = {
+    state: ProviderState = {
         "calls": [],
         "fail_models": set(),
         "catalog_calls": 0,
@@ -70,7 +82,9 @@ def provider(monkeypatch, catalog_entries):
         model = json.loads(request.content)["model"]
         state["calls"].append(model)
         if state.get("unauthorized"):
-            return httpx.Response(401, request=request, text="synthetic-private-diagnostic")
+            return httpx.Response(
+                401, request=request, text="synthetic-private-diagnostic"
+            )
         if model in state["fail_models"]:
             return httpx.Response(
                 503, request=request, json={"error": {"message": "Unavailable"}}
@@ -293,9 +307,13 @@ async def test_explicit_operator_default_remains_allowed_as_fallback(
     assert provider["calls"] == ["catalog/free-text", "google/gemini-2.0-flash-001"]
 
 
-@pytest.mark.parametrize("path", ["/api/analyze", "/api/analyze-chapter", "/api/analyze-stream"])
+@pytest.mark.parametrize(
+    "path", ["/api/analyze", "/api/analyze-chapter", "/api/analyze-stream"]
+)
 @pytest.mark.parametrize("missing", [False, True])
-def test_provider_access_failure_stops_fallback(client, provider, monkeypatch, path, missing):
+def test_provider_access_failure_stops_fallback(
+    client, provider, monkeypatch, path, missing
+):
     provider["unauthorized"] = True
     monkeypatch.setattr(analyzer, "FALLBACK_MODELS", ["catalog/free-text"])
     if missing:

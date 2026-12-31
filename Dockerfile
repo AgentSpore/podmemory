@@ -1,5 +1,5 @@
 FROM ghcr.io/astral-sh/uv:0.13.1@sha256:4a1f3666816dafadd20ceb71eac9a7d56d7ef30279f7d64048519ab901ada336 AS uv
-FROM python:3.13-slim@sha256:70729b46c69b4f1e97c4822c1af3df53a1476cf5ddc6c087c0c10bc3a5678c2f AS builder
+FROM python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e AS builder
 
 COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /app
@@ -8,12 +8,11 @@ COPY pyproject.toml uv.lock ./
 COPY src/ src/
 RUN uv sync --locked --no-dev --no-editable
 
-FROM python:3.13-slim@sha256:70729b46c69b4f1e97c4822c1af3df53a1476cf5ddc6c087c0c10bc3a5678c2f AS runtime
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg \
-    && rm -rf /var/lib/apt/lists/* \
-    && groupadd --gid 10001 podmemory \
-    && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin podmemory
+FROM python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e AS runtime
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ffmpeg \
+    && addgroup -g 10001 -S podmemory \
+    && adduser -S -D -H -u 10001 -G podmemory -s /sbin/nologin podmemory
 
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv

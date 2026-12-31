@@ -30,11 +30,13 @@ The interface contains English, Russian and Chinese dictionaries. Some progress/
 
 ## Source support and architecture
 
-YouTube uses its subtitle API. Other supported video/audio sources include VK, Rutube, Dzen, OK, Vimeo, SoundCloud, Twitch, Rumble, Telegram, Apple Podcasts, Bilibili, Coub and Yandex Music. Source restrictions, region limits and subtitle availability can prevent extraction. Article URLs use trafilatura; PDF and EPUB use their corresponding parsers.
+YouTube prefers manual captions, then automatic captions. Only a confirmed absence of captions enables the secondary subtitle lookup and audio fallback. Audio extraction covers up to the first 15 minutes. If server transcription is unavailable, the streaming client can offer browser Whisper and transcript review. Restricted videos and caption service errors stop the request. Other supported video/audio sources include VK, Rutube, Dzen, OK, Vimeo, SoundCloud, Twitch, Rumble, Telegram, Apple Podcasts, Bilibili, Coub and Yandex Music. Source restrictions, region limits and subtitle availability can prevent extraction. Article URLs use trafilatura; PDF and EPUB use their corresponding parsers.
 
 The FastAPI backend serves a single HTML/JavaScript PWA. API routes live in `src/podmemory/api/`, processing in `src/podmemory/services/`, request/response models in `src/podmemory/schemas/`. Library and spaced repetition state live in the browser. The application has no persistent user database.
 
 ## Model selection
+
+For `openrouter/free`, a temporary failure or invalid card response permits one retry with an eligible free text model from the catalog. An authorization failure stops that request. If another provider is available, choose it manually and review its sharing requirements before resubmitting. A retried link may repeat transcription.
 
 For OpenRouter, client-selected models must match `PM_LLM_MODEL` or appear in the current free text-model catalog returned by `/api/config`. An omitted or empty `model` uses `PM_LLM_MODEL`. If refreshing the catalog fails, stale entries do not authorize a selection; unavailable or empty catalogs retry after five seconds. The same policy applies to fallback attempts: the server preserves their order but skips models outside the fresh catalog unless explicitly configured as `PM_LLM_MODEL`.
 
@@ -49,6 +51,14 @@ PM_VIREONIX_ENABLED=true uv run --locked --no-dev uvicorn podmemory.main:app --h
 Open the app, select **Vireonix Auto**, and confirm sharing for each analysis or selected chapter batch. [Vireonix](https://vireonix.ai/privacy) may retain inputs and outputs and use them for training. Do not send private recordings, personal data or confidential material. The HTTP API requires both `model="vireonix:auto"` and the JSON boolean `vireonix_consent=true`. No other analysis provider receives the material if Vireonix fails.
 
 The pilot rejects text over 64,000 UTF-8 bytes before sending it. The limit applies per chapter for books. One worker admits two concurrent requests and 60 attempts per rolling hour. A provider 429 pauses requests for 60 to 3,600 seconds. These counters reset on restart. Multiple workers or services sharing an IP need coordinated limits because [provider quotas](https://vireonix.ai/terms) apply to the IP. Disable the flag and restart to remove this option.
+
+### API AI Free public pilot
+
+Set `PM_APIAIFREE_ONLY=true` to offer only [API AI Free](https://apiaifree.com/) for analysis. This opt-in mode is off by default. It requires no API key. It does not change how audio is transcribed. Use a single worker. Choose API AI Free and confirm sharing for each submission or selected chapter batch. Send only public material that you have permission to share. Do not send personal data or confidential files. The provider receives the text and logs technical request metadata. There is no uptime guarantee.
+
+The API requires `model="apiaifree:free-ai"` and the JSON boolean `apiaifree_consent=true`. No other analysis provider receives the text, including on failure. The short format requests three cards and a summary, without timestamps. The service limits input to 64,000 UTF-8 bytes, one start per second, two simultaneous requests and 60 starts per rolling hour per worker. Rate limits are also shared by public IP. A 429 pauses requests. A request times out after 90 seconds. The readiness check probes the model catalog and considers recent failures and the local budget. Test a real analysis and export before release.
+
+To roll back, restore the previous image and provider configuration together. Turning this flag off restores the previous provider choices but cannot restore invalid credentials.
 
 ## Development
 
