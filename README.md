@@ -30,11 +30,13 @@ The interface contains English, Russian and Chinese dictionaries. Some progress/
 
 ## Source support and architecture
 
-YouTube uses its subtitle API. Other supported video/audio sources include VK, Rutube, Dzen, OK, Vimeo, SoundCloud, Twitch, Rumble, Telegram, Apple Podcasts, Bilibili, Coub and Yandex Music. Source restrictions, region limits and subtitle availability can prevent extraction. Article URLs use trafilatura; PDF and EPUB use their corresponding parsers.
+YouTube prefers manual captions, then automatic captions. Only a confirmed absence of captions enables the secondary subtitle lookup and audio fallback. Audio extraction covers up to the first 15 minutes. If server transcription is unavailable, the streaming client can offer browser Whisper and transcript review. Restricted videos and caption service errors stop the request. Other supported video/audio sources include VK, Rutube, Dzen, OK, Vimeo, SoundCloud, Twitch, Rumble, Telegram, Apple Podcasts, Bilibili, Coub and Yandex Music. Source restrictions, region limits and subtitle availability can prevent extraction. Article URLs use trafilatura; PDF and EPUB use their corresponding parsers.
 
 The FastAPI backend serves a single HTML/JavaScript PWA. API routes live in `src/podmemory/api/`, processing in `src/podmemory/services/`, request/response models in `src/podmemory/schemas/`. Library and spaced repetition state live in the browser. The application has no persistent user database.
 
 ## Model selection
+
+For `openrouter/free`, a temporary failure or invalid card response permits one retry with an eligible free text model from the catalog. An authorization failure stops that request. If another provider is available, choose it manually and review its sharing requirements before resubmitting. A retried link may repeat transcription.
 
 For OpenRouter, client-selected models must match `PM_LLM_MODEL` or appear in the current free text-model catalog returned by `/api/config`. An omitted or empty `model` uses `PM_LLM_MODEL`. If refreshing the catalog fails, stale entries do not authorize a selection; unavailable or empty catalogs retry after five seconds. The same policy applies to fallback attempts: the server preserves their order but skips models outside the fresh catalog unless explicitly configured as `PM_LLM_MODEL`.
 

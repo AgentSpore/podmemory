@@ -558,3 +558,24 @@ async def test_visitor_still_gets_the_last_error(openrouter):
     openrouter["answers"] = {DEFAULT: (503, {}), analyzer.FALLBACK_MODELS[1]: (400, {})}
     with pytest.raises(AnalysisError, match="400"):
         await analyzer.analyze_transcript(from_user_paste("sample"))
+
+
+@pytest.mark.parametrize("alternative", [True, False])
+def test_stream_offers_only_enabled_alternative(
+    client, wire, catalog, monkeypatch, alternative
+):
+    monkeypatch.setattr(settings, "vireonix_enabled", alternative)
+    monkeypatch.setattr(settings, "groq_analysis_enabled", False)
+    wire["status"] = 401
+    response = client.post("/api/analyze-stream", json={"text": "visitor-text"})
+    events = [
+        json.loads(line[5:])
+        for line in response.text.splitlines()
+        if line.startswith("data:")
+    ]
+    assert events[-1]["stage"] == "error"
+    assert (
+        events[-1].get("data", {}).get("recovery") == "select_provider"
+    ) is alternative
+    assert len([r for r in wire["calls"] if r.method == "POST"]) == 1
+    assert "visitor-text" not in response.text

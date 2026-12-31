@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
-from podmemory.services.transcript import detect_platform, Transcript
+from podmemory.services.transcript import detect_platform, MissingCaptions, Transcript
 
 
 # ---------------------------------------------------------------------------
@@ -42,7 +42,7 @@ def _parse_sse_events(text: str) -> list[dict]:
     for line in text.splitlines():
         line = line.strip()
         if line.startswith("data:"):
-            raw = line[len("data:"):].strip()
+            raw = line[len("data:") :].strip()
             if raw:
                 events.append(json.loads(raw))
     return events
@@ -61,7 +61,9 @@ class TestAnalyzeStreamText:
             new_callable=AsyncMock,
             return_value=_MOCK_ANALYSIS,
         ):
-            resp = client.post("/api/analyze-stream", json={"text": "Some transcript text."})
+            resp = client.post(
+                "/api/analyze-stream", json={"text": "Some transcript text."}
+            )
 
         assert resp.status_code == 200
         events = _parse_sse_events(resp.text)
@@ -125,11 +127,21 @@ class TestAnalyzeStreamYouTube:
         assert "done" in stages
 
     def test_youtube_no_subtitles_error(self, client: TestClient):
-        """When YouTube has no subtitles, stream should emit error stage."""
-        with patch(
-            "podmemory.api.analyze.get_youtube_transcript",
-            new_callable=AsyncMock,
-            side_effect=ValueError("No subtitles found"),
+        """No YouTube captions and a failed audio download must offer manual recovery."""
+        with (
+            patch(
+                "podmemory.api.analyze.get_youtube_transcript",
+                new_callable=AsyncMock,
+                side_effect=MissingCaptions("No subtitles found"),
+            ),
+            patch(
+                "podmemory.api.analyze.fetch_subtitles",
+                return_value=None,
+            ),
+            patch(
+                "podmemory.api.analyze.download_audio",
+                side_effect=RuntimeError("download failed"),
+            ),
         ):
             resp = client.post(
                 "/api/analyze-stream",
