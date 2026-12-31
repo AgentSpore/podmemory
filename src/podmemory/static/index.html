@@ -3,13 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#fffbf0">
+<meta name="theme-color" content="#faf8f1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="description" content="PodMemory — Extract knowledge from any video. AI analysis, flashcards, spaced repetition.">
 <title>PodMemory</title>
 <link rel="manifest" href="/static/manifest.json">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Clash+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 /* ═══════════════════════════════════════════════════════
    PodMemory — "The Bold Notebook"
@@ -17,26 +15,26 @@
    ═══════════════════════════════════════════════════════ */
 
 :root {
-  --bg: #fffbf0;
+  --bg: #faf8f1;
   --surface: #ffffff;
   --surface2: #f5f0e5;
   --border: #1a1a1a;
-  --border-light: #d4cfc2;
+  --border-light: #918e85;
   --text: #1a1a1a;
   --text2: #6b6358;
-  --text3: #a09888;
-  --accent: #ff5c35;
+  --text3: #71695c;
+  --accent: #bd3d18;
   --accent2: #2563eb;
-  --accent3: #16a34a;
+  --accent3: #15713b;
   --highlight: #fef08a;
   --shadow: 4px 4px 0 #1a1a1a;
   --shadow-sm: 2px 2px 0 #1a1a1a;
   --shadow-hover: 6px 6px 0 #1a1a1a;
-  --font-display: 'Clash Display', Impact, sans-serif;
-  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', monospace;
+  --font-display: 'Helvetica Neue', Arial, sans-serif;
+  --font-body: system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
   --radius: 0;
-  --border-w: 2.5px;
+  --border-w: 1.5px;
   --ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -45,10 +43,10 @@
   --surface: #252118;
   --surface2: #302a20;
   --border: #e8dcc8;
-  --border-light: #443d30;
+  --border-light: #888174;
   --text: #f0e8d8;
   --text2: #a89880;
-  --text3: #706050;
+  --text3: #bcb4a7;
   --accent: #ff7a55;
   --accent2: #60a5fa;
   --accent3: #4ade80;
@@ -76,7 +74,7 @@ body::before {
   inset: 0;
   background-image: radial-gradient(circle, var(--border-light) 1px, transparent 1px);
   background-size: 24px 24px;
-  opacity: 0.4;
+  opacity: 0.15;
   pointer-events: none;
   z-index: 0;
 }
@@ -137,42 +135,6 @@ header {
 @keyframes slideIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
 
 /* ─── Analyze ─── */
-.hero-tag {
-  display: inline-block;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--accent);
-  border: 1.5px solid var(--accent);
-  padding: 4px 10px;
-  margin-bottom: 14px;
-}
-
-.hero-title {
-  font-family: var(--font-display);
-  font-size: clamp(2rem, 6vw, 2.8rem);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.04em;
-  text-transform: uppercase;
-  margin-bottom: 10px;
-}
-
-.hero-title mark {
-  background: var(--highlight);
-  color: var(--text);
-  padding: 0 6px;
-}
-
-.hero-sub {
-  color: var(--text2);
-  font-size: 0.95rem;
-  margin-bottom: 32px;
-  line-height: 1.5;
-}
-
 /* Input */
 .field-label {
   font-family: var(--font-mono);
@@ -443,6 +405,9 @@ header {
 .flashcards-grid { display: grid; gap: 8px; }
 
 .fc-preview {
+  color: var(--text);
+  text-align: left;
+  font: inherit;
   padding: 14px 16px;
   background: var(--surface2);
   border: 1.5px solid var(--border-light);
@@ -603,8 +568,8 @@ header {
 .action-btn svg { width: 14px; height: 14px; }
 
 .action-btn.primary {
-  background: var(--accent);
-  color: #fff;
+  background: #ff7148;
+  color: #201d1a;
 }
 
 /* ─── Quiz ─── */
@@ -954,13 +919,82 @@ nav {
 #toast.error { border-color: #dc2626; color: #dc2626; }
 #toast.success { border-color: var(--accent3); color: var(--accent3); }
 
-/* ─── Responsive ─── */
-@media (max-width: 480px) {
-  .hero-title { font-size: 1.8rem; }
-  .tab span { display: none; }
-  .tab.active span { display: inline; }
-  .tab { padding: 12px 16px; }
+/* Reading area and source composer */
+#app { max-width: 1152px; padding-inline: clamp(18px, 5vw, 56px); }
+header { gap: 12px; padding: 22px 0; margin-bottom: clamp(34px, 7vh, 76px); }
+.logo { display: flex; align-items: center; text-transform: none; letter-spacing: -.045em; font-weight: 700; }
+.logo em { color: inherit; }
+.logo svg { width: 35px; margin-right: 9px; }
+.icon-btn, .tab, .action-btn, .rate-btn { min-height: 44px; border-radius: 10px; }
+.icon-btn { width: 44px; border-color: var(--border-light); box-shadow: none; }
+nav { position: absolute; top: 21px; bottom: auto; gap: 3px; border: 0; box-shadow: none; background: transparent; overflow: visible; }
+.tab { padding: 0 17px; font: 600 .93rem var(--font-body); text-transform: none; }
+.tab.active { color: var(--bg); background: var(--text); }
+.tab svg { width: 19px; height: 19px; }
+.tab-badge { top: -4px; right: -3px; padding: 0 3px; }
+#screenAnalyze.active { display: grid; grid-template-columns: 1fr 1.08fr; align-items: start; gap: clamp(32px, 5vw, 80px); }
+.intro { padding-top: 12px; }
+.hero-tag { display: flex; align-items: center; gap: 10px; font: 700 .74rem var(--font-mono); text-transform: uppercase; letter-spacing: .1em; }
+.hero-tag::before { content: ''; width: 28px; height: 3px; background: #fa623b; }
+.hero-title { margin: 20px 0; font-size: clamp(2.8rem, 5vw, 4.65rem); line-height: 1.04; letter-spacing: -.048em; font-weight: 700; }
+.hero-title mark { background: none; color: var(--accent); }
+.hero-sub { max-width: 40ch; line-height: 1.55; color: var(--text2); font-size: 1.08rem; }
+.mixtape { display: block; width: min(94%, 368px); margin: 30px 0 0; }
+.composer { min-width: 0; padding: clamp(22px, 3vw, 36px); border: 2px solid var(--border); border-radius: 22px; background: var(--surface); box-shadow: 5px 6px 0 var(--border); }
+.composer .field-label { text-transform: none; letter-spacing: 0; font: 650 .97rem var(--font-body); color: var(--text); margin-bottom: 10px; }
+.source-link { position: relative; }
+.source-link svg { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--text2); pointer-events: none; }
+.url-input, .model-select, .library-search, #reviewText { border-radius: 10px; }
+.url-input, .model-select, .library-search { font: 400 1rem var(--font-body); min-height: 50px; border: 1.5px solid var(--border-light); box-shadow: none; }
+.url-input { padding-left: 46px; }
+.url-input:focus { transform: none; box-shadow: none; }
+.or-divider { margin: 18px 0; }
+#fileInput { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; }
+#dropZone { display: grid; justify-items: center; gap: 7px; border: 1.5px dashed var(--text3); background: var(--bg); border-radius: 12px; padding: 22px 10px; text-align: center; cursor: pointer; font-size: .95rem; }
+#dropZone svg { color: var(--accent); margin-bottom: 4px; }
+#dropZone strong { text-decoration: underline; text-underline-offset: 3px; }
+#dropZone small { font-size: .8rem; color: var(--text2); }
+.model-row { display: block; margin: 23px 0; }
+.model-select { width: 100%; }
+.analyze-btn { background: #ff7148; color: #201d1a; border-radius: 11px; font: 750 1.05rem var(--font-display); text-transform: none; letter-spacing: -.01em; }
+#vireonixNotice, #fileStatus, .result-card, .lib-card, .quiz-card, .fc-preview { border-radius: 14px; }
+#results { grid-column: 1 / -1; min-width: 0; width: 100%; scroll-margin-top: 24px; }
+#screenLibrary, #screenQuiz, #results { max-width: 740px; margin-inline: auto; overflow-wrap: anywhere; }
+#toast { max-width: min(92vw, 500px); width: max-content; overflow-wrap: anywhere; border-radius: 12px; transform: translate(-50%, calc(-100% - 24px)); }
+#toast.visible { transform: translate(-50%, 0); }
+#app :focus-visible:not(#fileInput), #fileInput:focus-visible + #dropZone { outline: 3px solid var(--accent2); outline-offset: 3px; }
+@media (max-width: 880px) {
+  #app { max-width: 680px; padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+  header { padding: 14px 0; margin-bottom: 25px; }
+  nav { position: fixed; top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); background: var(--surface); box-shadow: var(--shadow-sm); border: 1.5px solid var(--border); padding: 5px; border-radius: 15px; }
+  .tab { font-size: .83rem; }
+  #screenAnalyze.active { grid-template-columns: minmax(0,1fr); gap: 24px; }
+  .intro { position: relative; padding-top: 0; }
+  .hero-title { font-size: clamp(1.9rem, 7.7vw, 3rem); margin: 0 0 10px; max-width: 68%; }
+  .mixtape { position: absolute; width: 32%; right: 0; top: 0; margin: 0; }
+  .hero-tag { display: none; }
+  .hero-sub { font-size: .94rem; max-width: none; }
+  .composer { padding: 20px; box-shadow: 3px 4px 0 var(--border); border-radius: 17px; }
+  #dropZone { padding-block: 15px; }
+  .model-row { margin: 16px 0; }
+  .or-divider { margin: 13px 0; }
+  html { scroll-padding-bottom: 115px; }
+}
+@media (max-width: 560px) {
+  nav { width: calc(100% - 30px); max-width: 390px; }
+  .tab { flex: 1; padding: 6px 0; flex-direction: column; font-size: .74rem; gap: 3px; }
+  .logo { font-size: 1.24rem; }
+  .logo svg { width: 28px; margin-right: 6px; }
+  .header-actions { gap: 5px; }
   .quiz-card { min-height: 200px; }
+  .quiz-ratings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quiz-stats { gap: 8px; flex-wrap: wrap; }
+  .quiz-stat-label { font: 500 .78rem var(--font-body); text-transform: none; }
+  #reviewBlock > div { flex-wrap: wrap; }
+  .action-btn { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 </style>
 <!-- Telegram Mini App integration — preserves host app aesthetic -->
@@ -992,8 +1026,9 @@ nav {
 <body>
 <div id="app">
 
+
   <header>
-    <div class="logo">Pod<em>Memory</em></div>
+    <div class="logo"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#ff7148"/><path d="M8 16v4m5-9v14m5-18v22m5-17v12m5-8v4" stroke="#201d1a" stroke-linecap="round" stroke-width="2.8"/></svg>Pod<em>Memory</em></div>
     <div class="header-actions">
       <button class="icon-btn" id="langToggle" title="Language" style="font-family:var(--font-mono);font-size:0.7rem;font-weight:700;width:auto;padding:0 10px">EN</button>
       <button class="icon-btn" id="themeToggle" title="Toggle theme">
@@ -1002,21 +1037,58 @@ nav {
     </div>
   </header>
 
+  <main>
   <!-- ════ ANALYZE ════ -->
   <section id="screenAnalyze" class="screen active">
-    <span class="hero-tag" data-i18n="heroTag">AI-Powered Knowledge Extraction</span>
-    <h1 class="hero-title" data-i18n="heroTitle">Remember<br><mark>everything</mark><br>you learn</h1>
-    <p class="hero-sub" data-i18n="heroSub">Video, article, or book. Paste a link or drop a file — AI extracts insights, flashcards, vocabulary, and helps you remember with spaced repetition.</p>
+    <div class="intro">
+    <span class="hero-tag" data-i18n="heroTag">PodMemory Studio</span>
+    <h1 class="hero-title" data-i18n="heroTitle">From media<br>to <mark>memory.</mark></h1>
+    <p class="hero-sub" data-i18n="heroSub">Turn a video, article or book into a short summary and flashcards you can review.</p>
 
-    <label class="field-label" for="urlInput" data-i18n="urlLabel">URL</label>
-    <input type="text" class="url-input" id="urlInput" data-i18n-placeholder="urlPlaceholder" placeholder="YouTube, article, Habr, VK, Rutube, Wikipedia..." autocomplete="off" spellcheck="false">
+    <svg class="mixtape" viewBox="0 0 420 224" fill="none" stroke="#22201d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+      <g transform="rotate(10 265 100)">
+        <rect x="144" y="23" width="216" height="141" rx="10" fill="#22201d"/>
+        <rect x="140" y="18" width="216" height="141" rx="10" fill="#ffda67"/>
+      </g>
+      <g transform="rotate(6 260 100)">
+        <rect x="125" y="28" width="216" height="141" rx="10" fill="#fffcf4"/>
+        <path stroke="#b3bfbc" stroke-width="2" d="M126 70h214M126 90h214M126 110h214M126 130h214"/>
+        <path d="M146 49h91M146 59h54M306 48l6 7 11-14"/>
+      </g>
+      <g transform="rotate(-8 144 135)">
+        <rect x="47" y="66" width="218" height="137" rx="13" fill="#22201d"/>
+        <rect x="42" y="60" width="218" height="137" rx="13" fill="#ff643e"/>
+        <rect x="55" y="73" width="192" height="88" rx="8" fill="#fff9eb"/>
+        <path d="M74 90h106m-106 9h70" stroke-width="2"/>
+        <path d="M196 93v-4m6 8V85m6 16V81m6 16V85m6 8v-4"/>
+        <rect x="79" y="109" width="144" height="41" rx="20" fill="#22201d"/>
+        <g fill="#fff9eb" stroke-width="2">
+          <circle cx="100" cy="129" r="16"/><circle cx="202" cy="129" r="16"/>
+          <rect x="126" y="121" width="50" height="16" rx="3" fill="#ffda67"/>
+        </g>
+        <path d="M100 121v16m-7-12 14 8m-14 0 14-8m95-4v16m-7-12 14 8m-14 0 14-8"/>
+        <path d="M77 196l10-25h128l10 25Z" fill="#ff946c"/>
+        <path d="M56 182h1m188 0h1m-143 2h2m91 0h2" stroke-width="6"/>
+      </g>
+      <path d="M200 205c64 24 129-5 109-26-13-13-37 12-1 22 32 9 61-19 98-5" stroke="currentColor"/>
+      <path d="M35 10q0 26 23 26-23 0-23 27 0-27-23-27 23 0 23-26Z" fill="#ffda67"/>
+      <path d="M375 99v27m-13-14h26M64 13l9 10m0-10-9 10" stroke="currentColor"/>
+    </svg>
+    </div>
+    <div class="composer">
+    <label for="urlInput" class="field-label" data-i18n="urlLabel">Paste a link</label>
+    <div class="source-link">
+    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 10a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>
+    <input type="text" class="url-input" id="urlInput" data-i18n-placeholder="urlPlaceholder" placeholder="YouTube, VK, Habr, Wikipedia…" autocomplete="off" spellcheck="false">
 
-    <div class="or-divider" data-i18n="orFile">or drop any file</div>
+    </div>
+    <div class="or-divider" data-i18n="orFile">or</div>
 
-    <input type="file" id="fileInput" accept="audio/*,video/*,.pdf,.epub,.mp3,.mp4,.m4a,.webm,.ogg,.wav,.mov" style="display:none">
-    <label for="fileInput" id="dropZone" style="display:block;border:2.5px dashed var(--border-light);padding:28px 20px;text-align:center;cursor:pointer;transition:all 0.15s">
-      <p style="font-size:0.92rem;color:var(--text2)" data-i18n="dropText">Drop file here or <span style="color:var(--accent);font-weight:700;text-decoration:underline">browse</span></p>
-      <p style="font-family:var(--font-mono);font-size:0.65rem;color:var(--text3);margin-top:6px" data-i18n="dropFormats">PDF, MP3, MP4, WAV, WebM — articles, books, audio, video</p>
+    <input type="file" id="fileInput" accept="audio/*,video/*,.pdf,.epub,.mp3,.mp4,.m4a,.webm,.ogg,.wav,.mov">
+    <label for="fileInput" id="dropZone">
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
+      <span data-i18n="dropText">Drop a file or <strong>browse</strong></span>
+      <small data-i18n="dropFormats">PDF, EPUB, audio or video</small>
     </label>
     <div id="fileStatus" style="display:none;margin-top:8px;padding:10px 14px;background:var(--surface2);border:1.5px solid var(--border-light)">
       <p id="fileStatusText" role="status" style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text)"></p>
@@ -1058,6 +1130,7 @@ nav {
       <span class="btn-loading"><span class="spinner"></span> <span data-i18n="analyzing">Extracting knowledge...</span></span>
     </button>
 
+    </div>
     <div class="results" id="results"></div>
   </section>
 
