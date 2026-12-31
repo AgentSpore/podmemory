@@ -4,7 +4,7 @@ import json
 import httpx
 import pytest
 from podmemory.core.config import settings
-from podmemory.services import readiness, vireonix
+from podmemory.services import apiaifree, readiness, vireonix
 
 MODEL = "apiaifree:free-ai"
 BODY = dict(model=MODEL, apiaifree_consent=True, text="Было 120 книг.")
@@ -18,8 +18,6 @@ SUMMARY = dict(
 
 @pytest.fixture
 def public(monkeypatch):
-    from podmemory.services import apiaifree
-
     monkeypatch.setattr(settings, "apiaifree_only", True)
     monkeypatch.setattr(apiaifree, "budget", vireonix.Budget(min_interval=1))
     monkeypatch.setattr(readiness, "monitor", readiness.Readiness())
@@ -71,8 +69,6 @@ def test_mutually_exclusive(client):
 
 
 def test_public_stream(client, public, monkeypatch):
-    from podmemory.services import apiaifree
-
     now = 100.0
     monkeypatch.setattr(
         apiaifree, "budget", vireonix.Budget(lambda: now, min_interval=1)

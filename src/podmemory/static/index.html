@@ -2013,6 +2013,10 @@ async function analyze(bookText = '') {
 
     while (true) {
       const { done, value } = await reader.read();
+      if (version !== materialVersion) {
+        if (!done && reader.cancel) await reader.cancel();
+        throw new Error(t('materialChanged'));
+      }
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
 
@@ -2080,6 +2084,10 @@ async function analyze(bookText = '') {
       }
     }
 
+    if (version !== materialVersion) {
+      progress.style.display = 'none';
+      return toast(t('materialChanged'), 'error');
+    }
     if (!finalData) throw new Error('Analysis failed — no result received');
     bar.style.width = '100%';
     wsTxt.textContent = 'Done!';
@@ -2092,6 +2100,7 @@ async function analyze(bookText = '') {
     statusEl.style.display = 'none';
   } catch (e) {
     progress.style.display = 'none';
+    if (version !== materialVersion) return toast(t('materialChanged'), 'error');
     statusTxt.textContent = errorMessage(e);
     toast(errorMessage(e), 'error');
   } finally { setAnalyzing(false); }

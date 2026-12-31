@@ -8,6 +8,7 @@ import pytest
 import youtube_transcript_api as youtube
 from fastapi.testclient import TestClient
 
+from podmemory.services import audio_transcript as media
 from podmemory.services.audio_transcript import TranscriptionUnavailable
 from podmemory.services.transcript import extract_youtube_id
 
@@ -205,8 +206,6 @@ def test_unrelated_hosts_never_become_youtube_downloads(url):
 def test_unreadable_track_never_sends_audio(
     route, client, captions, audio, monkeypatch
 ):
-    from podmemory.services import audio_transcript as media
-
     downloader = MagicMock()
     downloader.return_value.__enter__.return_value.extract_info.return_value = {
         "subtitles": {"en": [{"ext": "vtt", "url": "https://example.org/en.vtt"}]}
@@ -228,8 +227,6 @@ def test_unreadable_track_never_sends_audio(
 
 @pytest.mark.asyncio
 async def test_live_chat_is_not_a_speech_track(monkeypatch):
-    from podmemory.services import audio_transcript as media
-
     downloader = MagicMock()
     downloader.return_value.__enter__.return_value.extract_info.return_value = {
         "subtitles": {"live_chat": [{"ext": "json", "url": "https://example.org/chat"}]}

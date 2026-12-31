@@ -72,7 +72,10 @@ async function run({ retry, first, change, repeat } = {}) {
   nodes.modelSelect = { ...el(), value: 'groq:auto' };
   vm.runInContext(source, ctx);
   const pending = ctx.analyze();
-  if (change === 'before') ctx.materialVersion++;
+  if (change === 'before') {
+    ctx.materialVersion++;
+    ctx.document.getElementById('fileStatusText').textContent = 'New file';
+  }
   if (repeat) await ctx.analyze();
   await pending;
   return { toasts, rendered, ctx };
@@ -156,4 +159,22 @@ for (const change of ['during', 'before', 'empty']) {
 test('repeated Enter while loading cannot start a second request', async () => {
   const {ctx} = await run({first: sse([{stage: 'error', message: HINT}]), repeat: true, retry: ''});
   assert.equal(ctx.calls, 1);
+});
+
+test('a late ordinary analysis cannot replace a newly selected file', async () => {
+  const {rendered, toasts, ctx} = await run({
+    first: sse([{stage:'done', data:{title:'Previous document'}}]), change:'before',
+  });
+  assert.deepEqual(rendered, []);
+  assert.deepEqual(toasts, [['error', 'materialChanged']]);
+  assert.equal(ctx.document.getElementById('analyzeBtn').disabled, false);
+});
+
+test('a late error leaves the new file status intact', async () => {
+  const {ctx, rendered, toasts} = await run({
+    first: sse([{stage:'error', message:HINT}]), change:'before',
+  });
+  assert.equal(ctx.document.getElementById('fileStatusText').textContent, 'New file');
+  assert.deepEqual(rendered, []);
+  assert.deepEqual(toasts, [['error', 'materialChanged']]);
 });
