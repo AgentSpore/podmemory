@@ -13,8 +13,8 @@ import httpx
 from loguru import logger
 
 from ..core.config import settings
-from ..schemas.analysis import VIREONIX_CHOICE, AnalysisResponse
-from . import groq_analysis, readiness, vireonix
+from ..schemas.analysis import PUBLIC_CHOICE, VIREONIX_CHOICE, AnalysisResponse
+from . import apiaifree, groq_analysis, readiness, vireonix
 from .transcript import Transcript
 from .model_catalog import (
     cached_free_models,
@@ -296,6 +296,19 @@ Generate a comprehensive analysis with flashcards, vocabulary terms, and memorab
     return _TEXT_PROMPT, user_prompt
 
 
+async def _public_summary(transcript: Transcript, source_type: str) -> dict:
+    try:
+        content = await apiaifree.analyze(transcript.text)
+    except vireonix.Unavailable as exc:
+        message = "API AI Free is unavailable. Please try again later."
+        if isinstance(exc, vireonix.TooLong):
+            message = exc.public_message
+        raise AnalysisError(
+            "Public summary failed", outcome=exc.outcome, public_message=message
+        ) from None
+    return _parse_llm_response(content, PUBLIC_CHOICE, transcript, source_type)
+
+
 async def _analyze_vireonix(transcript: Transcript, source_type: str) -> dict:
     if not settings.vireonix_enabled:
         raise ProviderAccessError("Vireonix is disabled.", outcome="refused")
@@ -328,7 +341,7 @@ async def _analyze_groq(transcript: Transcript, source_type: str) -> dict:
 
 def _is_our_model(model: str) -> bool:
     """Configured or preselected by the page, as opposed to a visitor's own pick."""
-    reserved = {GROQ_CHOICE, VIREONIX_CHOICE}
+    reserved = {PUBLIC_CHOICE, GROQ_CHOICE, VIREONIX_CHOICE}
     preselected = preselected_model(cached_free_models(), settings.llm_model, reserved)
     return (model or settings.llm_model) in (settings.llm_model, preselected)
 
@@ -344,9 +357,11 @@ async def analyze_transcript(
     transcript: Transcript, model: str = "", source_type: str = ""
 ) -> dict:
     """Analyze content. source_type: 'video' (default), 'article', 'pdf', 'text'."""
-    provider = {VIREONIX_CHOICE: "vireonix", GROQ_CHOICE: "groq"}.get(
-        model, "openrouter"
-    )
+    provider = {
+        PUBLIC_CHOICE: "apiaifree",
+        VIREONIX_CHOICE: "vireonix",
+        GROQ_CHOICE: "groq",
+    }.get(model, "openrouter")
     try:
         result, cached = await _analyze(transcript, model, source_type)
     except asyncio.CancelledError:
@@ -365,31 +380,29 @@ async def analyze_transcript(
     return result
 
 
+def _source_kind(source: str) -> str:
+    if source in {"youtube_auto", "youtube_manual"}:
+        return "video"
+    return "video" if "groq_whisper" in source or "subtitles" in source else "text"
+
+
 async def _analyze(
     transcript: Transcript, model: str, source_type: str
 ) -> tuple[dict, bool]:
     """Return the analysis and whether it came from the cache."""
-    if not source_type:
-        source_type = (
-            "video"
-            if transcript.source
-            in (
-                "youtube_auto",
-                "youtube_manual",
-                "groq_whisper",
-            )
-            or "groq_whisper" in transcript.source
-            or "subtitles" in transcript.source
-            else "text"
-        )
+    source_type = source_type or _source_kind(transcript.source)
 
+    if settings.apiaifree_only or model == PUBLIC_CHOICE:
+        if not settings.apiaifree_only or model != PUBLIC_CHOICE:
+            raise AnalysisError("Model is not available.", outcome="refused")
+        return await _public_summary(transcript, source_type), False
     if model == VIREONIX_CHOICE:
         return await _analyze_vireonix(transcript, source_type), False
     if model == GROQ_CHOICE:
         return await _analyze_groq(transcript, source_type), False
 
     used_model = model or settings.llm_model
-    if used_model in {GROQ_CHOICE, VIREONIX_CHOICE}:
+    if used_model in {PUBLIC_CHOICE, GROQ_CHOICE, VIREONIX_CHOICE}:
         raise AnalysisError("Provider requires explicit selection.", outcome="refused")
     if not await filter_allowed_models([used_model], settings.llm_model):
         raise AnalysisError("Model is not available.", outcome="refused")

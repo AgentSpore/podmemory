@@ -52,6 +52,14 @@ Open the app, select **Vireonix Auto**, and confirm sharing for each analysis or
 
 The pilot rejects text over 64,000 UTF-8 bytes before sending it. The limit applies per chapter for books. One worker admits two concurrent requests and 60 attempts per rolling hour. A provider 429 pauses requests for 60 to 3,600 seconds. These counters reset on restart. Multiple workers or services sharing an IP need coordinated limits because [provider quotas](https://vireonix.ai/terms) apply to the IP. Disable the flag and restart to remove this option.
 
+### API AI Free public pilot
+
+Set `PM_APIAIFREE_ONLY=true` to offer only [API AI Free](https://apiaifree.com/) for analysis. This opt-in mode is off by default. It requires no API key. It does not change how audio is transcribed. Use a single worker. Choose API AI Free and confirm sharing for each submission or selected chapter batch. Send only public material that you have permission to share. Do not send personal data or confidential files. The provider receives the text and logs technical request metadata. There is no uptime guarantee.
+
+The API requires `model="apiaifree:free-ai"` and the JSON boolean `apiaifree_consent=true`. No other analysis provider receives the text, including on failure. The short format requests three cards and a summary, without timestamps. The service limits input to 64,000 UTF-8 bytes, one start per second, two simultaneous requests and 60 starts per rolling hour per worker. Rate limits are also shared by public IP. A 429 pauses requests. A request times out after 90 seconds. The readiness check probes the model catalog and considers recent failures and the local budget. Test a real analysis and export before release.
+
+To roll back, restore the previous image and provider configuration together. Turning this flag off restores the previous provider choices but cannot restore invalid credentials.
+
 ## Development
 
 Python 3.13 matches the container runtime. System `ffmpeg` is needed for audio extraction. Python dependencies are resolved in `uv.lock`; do not regenerate the lock during a release build.

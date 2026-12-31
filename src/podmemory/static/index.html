@@ -227,7 +227,7 @@ header {
   margin: 20px 0;
 }
 
-#vireonixNotice {
+#vireonixNotice, #publicAiNotice {
   margin-bottom: 20px;
   padding: 14px;
   border: 2px solid var(--border);
@@ -236,9 +236,9 @@ header {
   font-size: 0.94rem;
   line-height: 1.5;
 }
-#vireonixNotice a { color: inherit; text-decoration: underline; }
-#vireonixNotice label { display: flex; gap: 10px; padding-top: 12px; cursor: pointer; }
-#vireonixConsent { flex: 0 0 20px; height: 20px; margin-top: 2px; }
+#vireonixNotice a, #publicAiNotice a { color: inherit; text-decoration: underline; }
+#vireonixNotice label, #publicAiNotice label { display: flex; gap: 10px; padding-top: 12px; cursor: pointer; }
+#vireonixConsent, #publicAiConsent { flex: 0 0 20px; height: 20px; margin-top: 2px; }
 
 .model-select {
   flex: 1;
@@ -957,7 +957,7 @@ nav { position: absolute; top: 21px; bottom: auto; gap: 3px; border: 0; box-shad
 .model-row { display: block; margin: 23px 0; }
 .model-select { width: 100%; }
 .analyze-btn { background: #ff7148; color: #201d1a; border-radius: 11px; font: 750 1.05rem var(--font-display); text-transform: none; letter-spacing: -.01em; }
-#vireonixNotice, #fileStatus, .result-card, .lib-card, .quiz-card, .fc-preview { border-radius: 14px; }
+#vireonixNotice, #publicAiNotice, #fileStatus, .result-card, .lib-card, .quiz-card, .fc-preview { border-radius: 14px; }
 #results { grid-column: 1 / -1; min-width: 0; width: 100%; scroll-margin-top: 24px; }
 #screenLibrary, #screenQuiz, #results { max-width: 740px; margin-inline: auto; overflow-wrap: anywhere; }
 #toast { max-width: min(92vw, 500px); width: max-content; overflow-wrap: anywhere; border-radius: 12px; transform: translate(-50%, calc(-100% - 24px)); }
@@ -1124,6 +1124,15 @@ nav { position: absolute; top: 21px; bottom: auto; gap: 3px; border: 0; box-shad
       </label>
     </div>
 
+    <div id="publicAiNotice" hidden>
+      <p id="publicAiPolicy" data-i18n="aiFreePolicy"></p>
+      <a href="https://apiaifree.com/" target="_blank" rel="noopener noreferrer" data-i18n="aiFreeInfo"></a>
+      <label>
+        <input type="checkbox" id="publicAiConsent" autocomplete="off" aria-describedby="publicAiPolicy">
+        <span data-i18n="aiFreeConsent"></span>
+      </label>
+    </div>
+
     <p data-i18n="audioNotice" style="font-size:0.8rem;line-height:1.45;color:var(--text2);margin:10px 0"></p>
     <button class="analyze-btn" id="analyzeBtn">
       <span class="btn-text" data-i18n="analyzeBtn">Analyze →</span>
@@ -1235,6 +1244,9 @@ const I18N = {
     dropText: 'Drop a file or <strong>browse</strong>',
     dropFormats: 'PDF, EPUB, audio or video',
     orPaste: 'or paste text',
+    aiFreePolicy: 'Use only public material you may share. API AI Free receives the text for a short summary and cards. Never send personal or confidential data.',
+    aiFreeInfo: 'Provider and limits',
+    aiFreeConsent: 'I agree to send this material to API AI Free for this analysis.',
     publicOnly: 'Public materials only. Vireonix may store your text and its responses and use them to train AI models.',
     privacyLink: 'Vireonix privacy policy',
     sendToVireonix: 'I agree to send this material to Vireonix for this analysis.',
@@ -1292,6 +1304,9 @@ const I18N = {
     dropText: 'Перетащите или <strong>выберите файл</strong>',
     dropFormats: 'PDF, EPUB, аудио или видео',
     orPaste: '\u0438\u043b\u0438 \u0432\u0441\u0442\u0430\u0432\u044c\u0442\u0435 \u0442\u0440\u0430\u043d\u0441\u043a\u0440\u0438\u043f\u0442',
+    aiFreePolicy: 'Только для открытых материалов, которыми вы вправе делиться. API AI Free получит текст и составит короткий конспект и карточки. Не отправляйте личные или конфиденциальные данные.',
+    aiFreeInfo: 'Условия и ограничения',
+    aiFreeConsent: 'Разрешаю отправить этот материал в API AI Free для текущего разбора.',
     publicOnly: 'Только общедоступные материалы. Vireonix может хранить ваш текст и ответы и использовать их для обучения моделей.',
     privacyLink: 'Политика конфиденциальности Vireonix',
     sendToVireonix: 'Разрешаю отправить этот материал в Vireonix для текущего разбора.',
@@ -1349,6 +1364,9 @@ const I18N = {
     dropText: '拖放文件或<strong>选择文件</strong>',
     dropFormats: 'PDF、EPUB、音频或视频',
     orPaste: '\u6216\u7c98\u8d34\u6587\u5b57\u7a3f',
+    aiFreePolicy: '仅限您有权分享的公开资料。API AI Free 将接收文本并生成简短摘要和学习卡。请勿发送个人或机密数据。',
+    aiFreeInfo: '服务与限制',
+    aiFreeConsent: '我同意将此材料发送给 API AI Free 进行本次分析。',
     publicOnly: '仅限公开资料。Vireonix 可能会保存您的文本和回复，并将其用于训练人工智能模型。',
     privacyLink: 'Vireonix 隐私政策',
     sendToVireonix: '我同意将此材料发送给 Vireonix 进行本次分析。',
@@ -1455,6 +1473,10 @@ function switchTab(tab) {
 }
 
 const keylessModel = 'vireonix:auto';
+const publicModel = 'apiaifree:free-ai';
+const publicConsentNode = document.getElementById('publicAiConsent');
+if (!(publicConsentNode instanceof HTMLInputElement)) throw new Error('Missing public consent checkbox');
+const publicConsent = publicConsentNode;
 const modelPickerNode = document.getElementById('modelSelect');
 if (!(modelPickerNode instanceof HTMLSelectElement)) throw new Error('Missing model selector');
 const modelPicker = modelPickerNode;
@@ -1465,6 +1487,8 @@ let materialVersion = 0;
 
 function resetSharing() {
   materialVersion++;
+  publicConsent.checked = false;
+  document.getElementById('publicAiNotice').hidden = modelPicker.value !== publicModel;
   sharing.checked = false;
   document.getElementById('vireonixNotice').hidden = modelPicker.value !== keylessModel;
 }
@@ -1475,6 +1499,15 @@ document.addEventListener('input', event => {
 });
 
 function takeConsent(model) {
+  if (model === publicModel) {
+    if (!publicConsent.checked) {
+      publicConsent.focus();
+      toast(t('aiFreeConsent'), 'error');
+      return null;
+    }
+    publicConsent.checked = false;
+    return { apiaifree_consent: true };
+  }
   if (model !== keylessModel) return {};
   if (!sharing.checked) {
     sharing.focus();
@@ -1492,7 +1525,7 @@ async function loadConfig() {
     const data = await resp.json();
     const sel = modelPicker;
     sel.innerHTML = '';
-    if (data.models[0]?.id === keylessModel) {
+    if ([keylessModel, publicModel].includes(data.models[0]?.id)) {
       // The browser otherwise selects the first option automatically.
       sel.add(new Option(t('chooseModel'), ''));
     }
@@ -1502,7 +1535,7 @@ async function loadConfig() {
       if (m.id === '') opt.dataset.i18n = 'chooseModel';
       if (m.id === 'groq:openai/gpt-oss-20b') opt.dataset.i18n = 'groqShort';
       opt.textContent = opt.dataset.i18n ? t(opt.dataset.i18n) : m.name;
-      if (m.id === data.default_model && m.id !== keylessModel) opt.selected = true;
+      if (m.id === data.default_model && ![keylessModel, publicModel].includes(m.id)) opt.selected = true;
       sel.appendChild(opt);
     });
     resetSharing();
@@ -1675,7 +1708,7 @@ async function analyzeSelectedChapters() {
   for (const cb of cbs) {
     if (materialVersion !== version || chapters !== app._bookChapters) {
       if (btn) { btn.textContent = originalLabel; btn.disabled = false; }
-      return toast(t('confirmSharing'), 'error');
+      return toast(t('materialChanged'), 'error');
     }
     const idx = parseInt(cb.dataset.idx);
     const ch = chapters[idx];
@@ -1837,7 +1870,7 @@ async function analyze(bookText = '') {
         const extractResp = await fetch(endpoint, { method: 'POST', body: form });
         if (!extractResp.ok) { const err = await extractResp.json().catch(() => ({})); throw new Error(err.detail || 'Extraction failed'); }
         const extractData = await extractResp.json();
-        if (version !== materialVersion) throw new Error(t('confirmSharing'));
+        if (version !== materialVersion) throw new Error(t('materialChanged'));
 
         if (extractData.chapters?.length > 1) {
           // Book with chapters — let user choose

@@ -19,6 +19,7 @@ from starlette.types import Receive, Scope, Send
 
 from ..core.config import settings
 from ..schemas.analysis import (
+    PUBLIC_CHOICE,
     VIREONIX_CHOICE,
     AnalyzeRequest,
     AnalysisResponse,
@@ -170,7 +171,7 @@ class _TemporaryAudioResponse(FileResponse):
 
 async def _router_models(extra: bool) -> tuple[list[dict], str]:
     """Keep operator defaults separate from providers that require explicit selection."""
-    reserved = {GROQ_CHOICE, VIREONIX_CHOICE}
+    reserved = {PUBLIC_CHOICE, GROQ_CHOICE, VIREONIX_CHOICE}
     models = []
     if not extra or settings.openrouter_api_key:
         models = [m for m in await fetch_free_models() if m["id"] not in reserved]
@@ -182,6 +183,15 @@ async def _router_models(extra: bool) -> tuple[list[dict], str]:
 
 @router.get("/config")
 async def get_config():
+    if settings.apiaifree_only:
+        return {
+            "default_model": "",
+            "models": [
+                {"id": "", "name": "Choose a model"},
+                {"id": PUBLIC_CHOICE, "name": "API AI Free"},
+            ],
+            "has_api_key": False,
+        }
     groq = settings.groq_analysis_available
     extra = groq or settings.vireonix_enabled
     models, default = await _router_models(extra)
@@ -354,6 +364,8 @@ async def _check_request_url(req: AnalyzeRequest) -> None:
 
 
 async def _checked_request(req: AnalyzeRequest) -> AnalyzeRequest:
+    if settings.apiaifree_only != (req.model == PUBLIC_CHOICE):
+        raise HTTPException(400, "Choose an available analysis provider.")
     try:
         await _check_request_url(req)
     except UnsafeURL as e:
@@ -496,6 +508,9 @@ async def _guarded_events(
     req: AnalyzeRequest, events: AsyncGenerator[str, None]
 ) -> AsyncGenerator[str, None]:
     """The stream reports a refused address as an error event, which the frontend reads."""
+    if settings.apiaifree_only != (req.model == PUBLIC_CHOICE):
+        yield _sse_event("error", 0, "Choose an available analysis provider.")
+        return
     checked = False
     try:
         try:
