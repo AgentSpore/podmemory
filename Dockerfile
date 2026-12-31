@@ -9,7 +9,12 @@ COPY src/ src/
 RUN uv sync --locked --no-dev --no-editable
 
 FROM python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e AS runtime
-RUN apk upgrade --no-cache \
+# Dependencies come from the builder. Do not ship a second installer and its vendored libraries.
+RUN rm -rf /usr/local/lib/python3.13/ensurepip \
+        /usr/local/lib/python3.13/site-packages/pip \
+        /usr/local/lib/python3.13/site-packages/pip-*.dist-info \
+        /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.13 \
+    && apk upgrade --no-cache \
     && apk add --no-cache ffmpeg \
     && addgroup -g 10001 -S podmemory \
     && adduser -S -D -H -u 10001 -G podmemory -s /sbin/nologin podmemory
