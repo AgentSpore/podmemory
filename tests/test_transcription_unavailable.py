@@ -39,11 +39,17 @@ def groq(monkeypatch):
 
 def stream(client):
     response = client.post("/api/analyze-stream", json={"url": URL})
-    return [json.loads(line[5:]) for line in response.text.splitlines() if line.startswith("data:")]
+    return [
+        json.loads(line[5:])
+        for line in response.text.splitlines()
+        if line.startswith("data:")
+    ]
 
 
 def upload(client):
-    return client.post("/api/transcribe", files={"file": ("a.mp3", b"synthetic", "audio/mpeg")})
+    return client.post(
+        "/api/transcribe", files={"file": ("a.mp3", b"synthetic", "audio/mpeg")}
+    )
 
 
 OUTCOMES = {
@@ -72,17 +78,25 @@ def test_stream_falls_back_to_the_browser(client, unavailable, groq):
     assert BODY not in str(last)
     if unavailable == "no-key":
         groq.assert_not_called()
+        assert isinstance(audio_transcript.asyncio.sleep, AsyncMock)
         audio_transcript.asyncio.sleep.assert_not_called()
 
 
 def test_upload_reports_unavailable(client, unavailable):
     response = upload(client)
-    assert (response.status_code, response.json()) == (503, {"detail": "GROQ_UNAVAILABLE"})
+    assert (response.status_code, response.json()) == (
+        503,
+        {"detail": "GROQ_UNAVAILABLE"},
+    )
 
 
 def test_analyze_reports_unavailable(client, unavailable, monkeypatch, audio):
-    monkeypatch.setattr(audio_transcript, "fetch_subtitles", AsyncMock(return_value=None))
-    monkeypatch.setattr(audio_transcript, "download_audio", AsyncMock(return_value=audio))
+    monkeypatch.setattr(
+        audio_transcript, "fetch_subtitles", AsyncMock(return_value=None)
+    )
+    monkeypatch.setattr(
+        audio_transcript, "download_audio", AsyncMock(return_value=audio)
+    )
     response = client.post("/api/analyze", json={"url": URL})
     assert response.status_code == 503
     assert response.json()["detail"].startswith("GROQ_UNAVAILABLE")
@@ -93,21 +107,33 @@ def test_analyze_reports_unavailable(client, unavailable, monkeypatch, audio):
 def test_no_speech_is_an_error_without_fallback(client, audio, groq, payload):
     groq.return_value = httpx.Response(200, json=payload)
     last = stream(client)[-1]
-    assert (last["stage"], last["message"]) == ("error", "No speech was found in this audio.")
+    assert (last["stage"], last["message"]) == (
+        "error",
+        "No speech was found in this audio.",
+    )
     assert not analyze._temp_audio
     assert not audio.exists()
 
 
 def test_unknown_error_text_is_not_shown(client, audio, monkeypatch):
-    monkeypatch.setattr(analyze, "transcribe_with_groq", Mock(side_effect=RuntimeError(BODY)))
+    monkeypatch.setattr(
+        analyze, "transcribe_with_groq", Mock(side_effect=RuntimeError(BODY))
+    )
     last = stream(client)[-1]
     assert last["stage"] == "error"
     assert BODY not in last["message"]
 
 
 def test_download_failure_is_502(client, monkeypatch):
-    monkeypatch.setattr(audio_transcript, "fetch_subtitles", AsyncMock(return_value=None))
+    monkeypatch.setattr(
+        audio_transcript, "fetch_subtitles", AsyncMock(return_value=None)
+    )
     failure = audio_transcript.yt_dlp.utils.DownloadError(BODY)
-    monkeypatch.setattr(audio_transcript, "download_audio", AsyncMock(side_effect=failure))
+    monkeypatch.setattr(
+        audio_transcript, "download_audio", AsyncMock(side_effect=failure)
+    )
     response = client.post("/api/analyze", json={"url": URL})
-    assert (response.status_code, response.json()["detail"]) == (502, "Failed to download vimeo video")
+    assert (response.status_code, response.json()["detail"]) == (
+        502,
+        "Failed to download vimeo video",
+    )

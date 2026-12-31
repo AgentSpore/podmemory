@@ -31,6 +31,7 @@ async def fetch_free_models() -> list[dict]:
                     if (
                         pricing.get("prompt") == "0"
                         and pricing.get("completion") == "0"
+                        and all(cost == "0" for cost in pricing.values())
                     ):
                         modalities = m.get("architecture", {}).get(
                             "output_modalities", []

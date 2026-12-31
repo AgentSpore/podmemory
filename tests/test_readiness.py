@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from typing import TypedDict
 
 import httpx
 import pytest
@@ -20,7 +21,9 @@ RESULT = {
     "key_insights": ["Rain"],
     "flashcards": [{"q": "Where?", "a": "Garden"}],
 }
-GOOD = {"choices": [{"message": {"content": json.dumps(RESULT)}, "finish_reason": "stop"}]}
+GOOD = {
+    "choices": [{"message": {"content": json.dumps(RESULT)}, "finish_reason": "stop"}]
+}
 
 
 class Clock:
@@ -53,10 +56,22 @@ def providers(monkeypatch):
     monkeypatch.setattr(settings, "vireonix_enabled", True)
 
 
+class WireState(TypedDict):
+    calls: list[httpx.Request]
+    status: int
+    body: object
+
+
+class RouterState(TypedDict):
+    free: list[str]
+    answers: dict[str, tuple[int, object]]
+    catalog: int
+
+
 @pytest.fixture
 def wire(monkeypatch):
     """Offline provider boundary: status 0 is a dropped connection, -1 hangs."""
-    state = {"calls": [], "status": 200, "body": GOOD}
+    state: WireState = {"calls": [], "status": 200, "body": GOOD}
 
     async def send(client, request, **kwargs):
         state["calls"].append(request)
@@ -103,7 +118,9 @@ def test_provider_refuses(client, wire, journal, monkeypatch, status):
     response = client.get("/ready")
     assert (response.status_code, response.json()) == (503, {"ready": False})
     exposed = str(response.headers) + response.text
-    assert not any(name in exposed.lower() for name in ("openrouter", "groq", "vireonix"))
+    assert not any(
+        name in exposed.lower() for name in ("openrouter", "groq", "vireonix")
+    )
     log = "".join(journal)
     assert "provider=openrouter" in log
     assert KEY not in log and "private-detail" not in log and "://" not in log
@@ -124,7 +141,9 @@ def test_redirect_is_not_followed(client, monkeypatch):
 
 def test_transcription_key_alone_is_checked(client, monkeypatch):
     async def answer(client_, request, **kwargs):
-        bad = request.headers.get("Authorization") == "Bearer synthetic-transcription-key"
+        bad = (
+            request.headers.get("Authorization") == "Bearer synthetic-transcription-key"
+        )
         return httpx.Response(401 if bad else 200, request=request)
 
     monkeypatch.setattr(httpx.AsyncClient, "send", answer)
@@ -164,7 +183,16 @@ async def test_concurrent_requests_share_one_probe(monitor, wire, clock):
         (["provider_failed"] * 2, True),
         (["provider_failed"] * 3, False),
         (["provider_failed", "provider_failed", "ok", "provider_failed"], True),
-        (["provider_failed", "bad_answer", "provider_failed", "refused", "provider_failed"], False),
+        (
+            [
+                "provider_failed",
+                "bad_answer",
+                "provider_failed",
+                "refused",
+                "provider_failed",
+            ],
+            False,
+        ),
         (["bad_answer", "refused"] * 3, True),
     ],
 )
@@ -300,13 +328,17 @@ def catalog(monkeypatch):
 async def fail_times(count, model=""):
     for number in range(count):
         with pytest.raises(AnalysisError):
-            await analyzer.analyze_transcript(from_user_paste(f"sample {number}"), model)
+            await analyzer.analyze_transcript(
+                from_user_paste(f"sample {number}"), model
+            )
 
 
 @pytest.mark.parametrize("model", ["", GROQ_CHOICE, VIREONIX_CHOICE])
 @pytest.mark.parametrize("status", [402, 404, 408])
 @pytest.mark.asyncio
-async def test_dead_provider_turns_unready(monitor, wire, journal, catalog, model, status):
+async def test_dead_provider_turns_unready(
+    monitor, wire, journal, catalog, model, status
+):
     wire["status"] = status
     await fail_times(3, model)
     wire["status"] = 200
@@ -316,7 +348,8 @@ async def test_dead_provider_turns_unready(monitor, wire, journal, catalog, mode
 
 @pytest.mark.parametrize(
     "status, counted",
-    [(status, status in (401, 402)) for status in ACCOUNT_AND_MODEL_FAULTS] + [(0, False)],
+    [(status, status in (401, 402)) for status in ACCOUNT_AND_MODEL_FAULTS]
+    + [(0, False)],
 )
 @pytest.mark.asyncio
 async def test_picked_model_counts_account_faults_only(
@@ -325,14 +358,19 @@ async def test_picked_model_counts_account_faults_only(
     wire["status"] = status
     await fail_times(3, PICKED)
     wire["status"] = 200
-    assert sum("outcome=provider_failed provider=openrouter" in line for line in journal) == 3
+    assert (
+        sum("outcome=provider_failed provider=openrouter" in line for line in journal)
+        == 3
+    )
     assert await monitor.ready() is not counted
 
 
 @pytest.mark.parametrize("model", ["", DEFAULT])
 @pytest.mark.parametrize("status", [*ACCOUNT_AND_MODEL_FAULTS, 0])
 @pytest.mark.asyncio
-async def test_default_model_counts_all_but_moderation(monitor, wire, catalog, model, status):
+async def test_default_model_counts_all_but_moderation(
+    monitor, wire, catalog, model, status
+):
     wire["status"] = status
     await fail_times(3, model)
     wire["status"] = 200
@@ -350,8 +388,13 @@ async def test_only_default_success_clears(monitor, wire, catalog, model, cleare
 
 @pytest.mark.parametrize(
     "code, outcome",
-    [(402, "provider_failed"), (502, "provider_failed"), (400, "refused"),
-     ("502", "bad_answer"), (None, "bad_answer")],
+    [
+        (402, "provider_failed"),
+        (502, "provider_failed"),
+        (400, "refused"),
+        ("502", "bad_answer"),
+        (None, "bad_answer"),
+    ],
 )
 @pytest.mark.asyncio
 async def test_error_inside_200(wire, journal, catalog, code, outcome):
@@ -372,7 +415,9 @@ async def test_error_inside_200(wire, journal, catalog, code, outcome):
         (402, "Analysis failed. Try a different model."),
     ],
 )
-def test_provider_body_stays_private(client, wire, journal, catalog, route, status, public):
+def test_provider_body_stays_private(
+    client, wire, journal, catalog, route, status, public
+):
     wire.update(status=status, body={"error": {"message": "private-marker"}})
     response = client.post("/api/" + route, json={"text": "visitor-text"})
     assert public in response.text
@@ -381,14 +426,18 @@ def test_provider_body_stays_private(client, wire, journal, catalog, route, stat
 
 
 def test_transport_error_text_stays_private():
-    error = analyzer._as_analysis_error(httpx.LocalProtocolError("Illegal header private-marker"))
+    error = analyzer._as_analysis_error(
+        httpx.LocalProtocolError("Illegal header private-marker")
+    )
     assert "private-marker" not in str(error)
     assert error.outcome == "provider_failed"
 
 
 @pytest.mark.parametrize("model", ["", GROQ_CHOICE, VIREONIX_CHOICE])
 @pytest.mark.asyncio
-async def test_cancelled_analysis_is_logged(monitor, journal, monkeypatch, catalog, model):
+async def test_cancelled_analysis_is_logged(
+    monitor, journal, monkeypatch, catalog, model
+):
     async def hang(client, request, **kwargs):
         await asyncio.sleep(30)
 
@@ -404,7 +453,9 @@ async def test_cancelled_analysis_is_logged(monitor, journal, monkeypatch, catal
 
 
 @pytest.mark.asyncio
-async def test_probe_sends_the_keys_of_the_real_calls(monitor, wire, monkeypatch, catalog):
+async def test_probe_sends_the_keys_of_the_real_calls(
+    monitor, wire, monkeypatch, catalog
+):
     for name in ("openrouter_api_key", "groq_api_key", "groq_analysis_key"):
         monkeypatch.setattr(settings, name, f" {name} ")
     await monitor.ready()
@@ -419,7 +470,11 @@ async def test_probe_sends_the_keys_of_the_real_calls(monitor, wire, monkeypatch
 @pytest.fixture
 def openrouter(monkeypatch):
     """Answer each model by name over a public catalog of the given free models."""
-    state = {"free": ["aaa/free", "bbb/free", analyzer.FALLBACK_MODELS[1]], "answers": {}, "catalog": 0}
+    state: RouterState = {
+        "free": ["aaa/free", "bbb/free", analyzer.FALLBACK_MODELS[1]],
+        "answers": {},
+        "catalog": 0,
+    }
     free = {"pricing": {"prompt": "0", "completion": "0"}}
     free["architecture"] = {"output_modalities": ["text"]}
 
@@ -461,7 +516,11 @@ def test_unreadable_catalog_leaves_only_the_configured_model(openrouter, monkeyp
     assert not openrouter["catalog"]
 
 
-CUT_OFF = {"choices": [{"finish_reason": "error", "error": {"code": 502}, "message": {"content": ""}}]}
+CUT_OFF = {
+    "choices": [
+        {"finish_reason": "error", "error": {"code": 502}, "message": {"content": ""}}
+    ]
+}
 UNUSABLE = {"choices": [{"message": {"content": "sorry"}}]}
 
 
@@ -481,7 +540,9 @@ UNUSABLE = {"choices": [{"message": {"content": "sorry"}}]}
     ],
 )
 @pytest.mark.asyncio
-async def test_first_attempt_decides(monitor, openrouter, journal, first, fallback, outcome, ready):
+async def test_first_attempt_decides(
+    monitor, openrouter, journal, first, fallback, outcome, ready
+):
     openrouter["answers"] = {DEFAULT: first, analyzer.FALLBACK_MODELS[1]: fallback}
     for number in range(3):
         try:
