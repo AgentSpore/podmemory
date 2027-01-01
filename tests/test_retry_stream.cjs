@@ -5,6 +5,7 @@ const vm = require('node:vm');
 const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '../src/podmemory/static/index.html'), 'utf8');
+const workerSource = fs.readFileSync(path.join(__dirname, '../src/podmemory/static/whisper-worker.js'), 'utf8');
 const pageHelpers = html.slice(html.indexOf('function requiredNode('), html.indexOf('const LANGS ='));
 const start = html.indexOf('// Reads the re-analysis stream');
 const end = html.indexOf('// ─── Render Results ───');
@@ -44,7 +45,20 @@ async function run({ language="", token=13, pasted="", link="https://example.inv
   const ctx = vm.createContext({
     TextDecoder, TextEncoder, JSON, Math, Error, Date, setTimeout: () => 0,
     document: { getElementById: id => (nodes[id] ||= el()), querySelector: () => null },
-    window: { _whisperPipeline: Object.assign(async (_, options) => {
+    clearTimeout, cancelSpeech:null,
+    Worker: class {
+      postMessage(data) {
+        const scope = vm.createContext({
+          Float32Array, pipeline:ctx.pipeline,
+          postMessage: message => this.onmessage?.({data:message}),
+        });
+        vm.runInContext(workerSource + '\nloadWhisper = async () => pipeline;',scope);
+        void scope.onmessage({data});
+      }
+      terminate() {}
+    },
+    window: {setTimeout:()=>0},
+    pipeline: Object.assign(async (_, options) => {
       ctx.speechOptions = options;
       return {text:'synthetic transcript'};
     }, {
@@ -56,9 +70,9 @@ async function run({ language="", token=13, pasted="", link="https://example.inv
           return {tolist:()=>[[11n,BigInt(token)]]};
         },
       },
-    }) },
+    }),
     AudioContext: class {
-      decodeAudioData() { return { getChannelData: () => new Float32Array(1) }; }
+      decodeAudioData() { return { getChannelData: () => new Float32Array(32000) }; }
       close() {}
     },
     publicModel: "apiaifree:free-ai", materialVersion: 0, uploadedFile: null, fileTranscript: null,
@@ -257,3 +271,34 @@ test('unknown language never defaults silently to English',async()=>{
   assert.equal(ctx.document.getElementById('speechOptions').open,'');
   assert.deepEqual(toasts,[['error','speechUnknown']]);
 });
+
+for (const reason of ['cancel', 'timeout', 'worker error', 'stale']) {
+  test('browser transcription stops on ' + reason + ' without sending text', async () => {
+    const {ctx} = await run({link:'', pasted:'test', first:sse([{stage:'done',data:{title:'ok'}}])});
+    let worker, timeout;
+    ctx.Worker = class {
+      postMessage() { worker = this; }
+      terminate() { this.closed = true; }
+    };
+    ctx.window.setTimeout = cb => { timeout = cb; return 0; };
+    const pending = ctx.recognizeSpeech(new Float32Array(2), ctx.materialVersion);
+    const stop = ctx.document.getElementById('stopSpeech');
+    assert.equal(stop.hidden, false);
+    worker.onmessage({data:{type:'progress',seconds:10,total:40}});
+    assert.equal(ctx.document.getElementById('whisperBar').style.width,'25%');
+    if (reason === 'cancel') stop.onclick();
+    if (reason === 'timeout') timeout();
+    if (reason === 'worker error') worker.onerror();
+    if (reason === 'stale') {
+      ctx.materialVersion++;
+      worker.onmessage({data:{type:'done',text:'outdated',language:'en'}});
+    }
+    await assert.rejects(pending, reason === 'stale' ? /materialChanged/ :
+      reason === 'cancel' ? /speechStopped/ : /speechFailed/);
+    assert.equal(worker.closed,true);
+    assert.equal(worker.onmessage,null);
+    assert.equal(stop.hidden,true);
+    assert.equal(ctx.calls,1);
+    assert.equal(ctx.reviews,undefined);
+  });
+}

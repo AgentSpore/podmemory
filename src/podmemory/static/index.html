@@ -567,6 +567,7 @@ header {
   transition: all 0.15s;
 }
 
+.action-btn[hidden] { display: none; }
 .action-btn:hover { box-shadow: var(--shadow); transform: translate(-1px,-1px); }
 .action-btn:active { box-shadow: none; transform: translate(2px,2px); }
 .action-btn svg { width: 14px; height: 14px; }
@@ -1104,7 +1105,8 @@ nav { position: absolute; top: 21px; bottom: auto; gap: 3px; border: 0; box-shad
       <div id="chapterPicker"></div>
       <div id="whisperProgress" style="display:none;margin-top:8px">
         <div style="height:4px;background:var(--border-light);overflow:hidden"><div id="whisperBar" style="height:100%;background:var(--accent);width:0%;transition:width 0.3s"></div></div>
-        <p id="whisperStatusText" style="font-family:var(--font-mono);font-size:0.65rem;color:var(--text3);margin-top:4px"></p>
+        <p id="whisperStatusText" role="status" style="font-family:var(--font-mono);font-size:0.65rem;color:var(--text3);margin-top:4px"></p>
+        <button type="button" class="action-btn" id="stopSpeech" hidden data-i18n="cancel">Cancel</button>
       </div>
     </div>
 
@@ -1296,8 +1298,10 @@ const I18N = {
     speechAuto: 'Detect automatically',
     speechHelp: 'Only used when Whisper runs in this browser. If the language is wrong, cancel the preview, choose the language here and retry.',
     speechUnknown: 'Could not detect speech. Choose the recording language under Browser transcription and retry.',
-    speechDetecting: 'Checking the recording language…',
-    speechLoading: 'Loading Whisper Small (about 260 MB on first use)…',
+    speechFailed: 'Unable to transcribe. Try a shorter recording.',
+    speechSeconds: 's',
+    speechStopped: 'Transcription cancelled.',
+    speechLoading: 'Transcribing in your browser. First use downloads about 260 MB…',
     invalidMaterial: 'Check the link or file and confirm sharing again.',
     materialTooLarge: 'Choose a smaller file or analyze one chapter at a time.',
     analysisBusy: 'Too many requests. Wait a minute before trying again.',
@@ -1384,8 +1388,10 @@ const I18N = {
     speechAuto: 'Определить автоматически',
     speechHelp: 'Только для Whisper в браузере. Если язык определился неверно, отмените просмотр, выберите язык здесь и повторите анализ.',
     speechUnknown: 'Не удалось определить язык. Выберите язык записи в разделе «Распознавание в браузере» и повторите анализ.',
-    speechDetecting: 'Определяем язык записи…',
-    speechLoading: 'Загружаем Whisper Small (около 260 МБ при первом запуске)…',
+    speechFailed: 'Не удалось распознать речь. Попробуйте запись покороче.',
+    speechSeconds: 'с',
+    speechStopped: 'Распознавание отменено.',
+    speechLoading: 'Распознаём речь в браузере. При первом запуске загрузится около 260 МБ…',
     invalidMaterial: 'Проверьте ссылку или файл и снова подтвердите отправку.',
     materialTooLarge: 'Выберите файл поменьше или разбирайте книгу по главам.',
     analysisBusy: 'Слишком много запросов. Повторите попытку через минуту.',
@@ -1472,8 +1478,10 @@ const I18N = {
     speechAuto: '自动检测',
     speechHelp: '仅用于浏览器中的 Whisper。若语言有误，请取消预览，在此选择语言后重试。',
     speechUnknown: '无法识别语言。请在浏览器语音识别中选择录音语言后重试。',
-    speechDetecting: '正在检测录音语言…',
-    speechLoading: '正在加载 Whisper Small（首次约 260 MB）…',
+    speechFailed: '无法转录，请尝试较短的录音。',
+    speechSeconds: '秒',
+    speechStopped: '转录已取消。',
+    speechLoading: '正在浏览器中转录（首次下载约 260 MB）…',
     invalidMaterial: '请检查链接或文件，然后重新确认发送。',
     materialTooLarge: '请选择较小的文件或逐章分析。',
     analysisBusy: '请求过多，请稍等一分钟后重试。',
@@ -1644,9 +1652,12 @@ const sharingNode = requiredNode('vireonixConsent');
 if (!(sharingNode instanceof HTMLInputElement)) throw new Error('Missing consent checkbox');
 const sharing = sharingNode;
 let materialVersion = 0;
+/** @type {(() => void) | null} */
+let cancelSpeech = null;
 
 function resetSharing() {
   materialVersion++;
+  cancelSpeech?.();
   publicConsent.checked = false;
   requiredNode('publicAiNotice').hidden = modelPicker.value !== publicModel;
   sharing.checked = false;
@@ -1745,15 +1756,10 @@ fileInput.onchange = () => {
 };
 
 /**
- * @typedef {{generation_config:{decoder_start_token_id:number,lang_to_id:Record<string,number>},
- *   generate:(opts:{inputs:unknown,decoder_input_ids:number[],max_new_tokens:number})=>Promise<{tolist:()=>bigint[][]}>}} SpeechModel
- * @typedef {((samples: Float32Array, options: {chunk_length_s:number, stride_length_s:number,
- *   return_timestamps:boolean, language:string, task:'transcribe'}) => Promise<{text:string}>) &
- *   {processor:(samples:Float32Array)=>Promise<{input_features:unknown}>,model:SpeechModel}} Transcriber
  * @typedef {typeof window & {
  *   _bookChapters?: {title: string, text: string}[] | null,
  *   _bookTitle?: string, _bookAuthor?: string,
- *   _whisperPipeline?: Transcriber, webkitAudioContext?: typeof AudioContext
+ *   webkitAudioContext?: typeof AudioContext
  * }} PodWindow
  */
 /** @param {File} file */
@@ -1771,7 +1777,7 @@ function selectFile(file) {
   uploadedFile = file;
   fileTranscript = null;
   fileStatus.style.display = '';
-  fileStatusText.textContent = file.name + ' (' + (file.size / (1024*1024)).toFixed(1) + 'MB) — ready to transcribe';
+  fileStatusText.textContent = file.name + ' (' + (file.size / (1024*1024)).toFixed(1) + ' MB)';
   requiredNode('whisperProgress').style.display = 'none';
 }
 
@@ -1834,26 +1840,9 @@ async function transcribeFile() {
 
   // 2. Fallback: Whisper.js small in browser
   try {
-    statusTxt.textContent = t('speechLoading');
-    bar.style.width = '15%';
-
-    const transcribe = await loadWhisper();
-    bar.style.width = '30%';
-    statusTxt.textContent = 'Decoding audio...';
-
-    const arrayBuf = await file.arrayBuffer();
-    const audioBuf = await decodeSpeech(arrayBuf);
-    const audioData = audioBuf.getChannelData(0);
-
-    bar.style.width = '40%';
-    statusTxt.textContent = 'Transcribing in browser (' + Math.round(audioBuf.duration) + 's)... may take 3-5 min';
-
-    const result = await recognizeSpeech(transcribe, audioData, version);
-
-    bar.style.width = '100%';
-    statusTxt.textContent = 'Transcription complete (browser)';
+    const result = await recognizeSpeech(await decodeSpeech(await file.arrayBuffer()), version);
     if (uploadedFile !== file || version !== materialVersion) return null;
-    fileStatusText.textContent = uploadedFile.name + ' — ' + result.text.length + ' chars (local)';
+    fileStatusText.textContent = uploadedFile.name + ' · ' + t('speechOptions');
     return review(result.text);
   } catch (e) {
     statusTxt.textContent = 'Error: ' + errorMessage(e);
@@ -2020,55 +2009,81 @@ async function readRetryStream(reader, onEvent) {
   return null;
 }
 
-// Transformers.js 3.4.1 otherwise supplies English before Whisper can predict a language.
-/** @param {Transcriber} asr @param {Float32Array} audio */
-async function detectSpeechLanguage(asr, audio) {
-  const config = asr.model.generation_config;
-  const features = await asr.processor(audio.subarray(0, 30 * 16000));
-  const result = await asr.model.generate({
-    inputs: features.input_features,
-    decoder_input_ids: [config.decoder_start_token_id],
-    max_new_tokens: 1,
-  });
-  const token = Number(result.tolist()[0]?.[1]);
-  const match = Object.entries(config.lang_to_id).find(([,id]) => id === token);
-  if (!match) {
-    requiredNode('speechOptions').setAttribute('open','');
-    throw new Error(t('speechUnknown'));
-  }
-  return match[0].slice(2, -2);
+/** @type {Worker | null} */
+let speechWorker = null;
+let idleSpeechTimer = 0;
+
+function releaseSpeech() {
+  speechWorker?.terminate();
+  speechWorker = null;
 }
 
-/** @param {Transcriber} asr @param {Float32Array} audio @param {number} version */
-async function recognizeSpeech(asr, audio, version) {
+/** @param {number} seconds @param {number} total */
+function speechProgress(seconds, total) {
+  const percent = Math.floor(seconds * 100 / total);
+  requiredNode('whisperBar').style.width = percent + '%';
+  requiredNode('whisperStatusText').textContent = t('speechOptions') + ' · ' + percent + '% (' +
+    Math.floor(seconds) + ' / ' + Math.ceil(total) + ' ' + t('speechSeconds') + ')';
+}
+
+/** @param {Float32Array} audio @param {number} version @returns {Promise<{text:string}>} */
+async function recognizeSpeech(audio, version) {
   if (version !== materialVersion) throw new Error(t('materialChanged'));
+  if (!audio.length || cancelSpeech) throw new Error(t('speechFailed'));
   const select = requiredNode('speechLanguage');
-  const manual = 'value' in select ? String(select.value) : '';
+  const language = 'value' in select ? String(select.value) : '';
   const status = requiredNode('whisperStatusText');
-  if (!manual) status.textContent = t('speechDetecting');
-  const language = manual || await detectSpeechLanguage(asr, audio);
-  if (version !== materialVersion) throw new Error(t('materialChanged'));
-  status.textContent = t('speechOptions') + ' · ' + language.toUpperCase();
-  const result = await asr(audio, {
-    language, task:'transcribe', chunk_length_s:30, stride_length_s:5, return_timestamps:false,
-  });
-  if (version !== materialVersion) throw new Error(t('materialChanged'));
-  const note = requiredNode('speechDetected');
-  note.textContent = t('speechLanguage') + ' · ' + language.toUpperCase();
-  note.hidden = false;
-  return result;
-}
-
-async function loadWhisper() {
-  /** @type {PodWindow} */ const app = window;
-  if (!app._whisperPipeline) {
-    const source = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.1';
-    /** @type {{pipeline: (task: 'automatic-speech-recognition', model: string, options: {dtype: 'q8'}) => Promise<Transcriber>}} */
-    const { pipeline } = await import(source);
-    if (typeof pipeline !== 'function') throw new Error('Transcription unavailable');
-    app._whisperPipeline = await pipeline('automatic-speech-recognition', 'onnx-community/whisper-small', { dtype: 'q8' });
+  const cancel = requiredNode('stopSpeech');
+  const bar = requiredNode('whisperBar');
+  clearTimeout(idleSpeechTimer);
+  const worker = speechWorker ??= new Worker('/static/whisper-worker.js?v=1');
+  cancel.hidden = false;
+  status.textContent = t('speechLoading');
+  bar.style.width = '0%';
+  let timer = 0;
+  try {
+    return await new Promise((resolve, reject) => {
+      const fail = () => reject(new Error(t('speechFailed')));
+      const resetTimer = () => {
+        clearTimeout(timer);
+        timer = window.setTimeout(fail, 300000);
+      };
+      cancelSpeech = () => reject(new Error(t('speechStopped')));
+      cancel.onclick = cancelSpeech;
+      worker.onerror = worker.onmessageerror = fail;
+      worker.onmessage = ({data}) => {
+        if (version !== materialVersion) return reject(new Error(t('materialChanged')));
+        if (data.type === 'progress' && data.total > 0) {
+          resetTimer();
+          speechProgress(data.seconds, data.total);
+          return;
+        }
+        if (data.type === 'done' && data.text?.trim()) {
+          const note = requiredNode('speechDetected');
+          note.textContent = t('speechLanguage') + ' · ' + data.language.toUpperCase();
+          note.hidden = false;
+          bar.style.width = '100%';
+          status.textContent = t('speechOptions') + ' · 100%';
+          resolve({text:data.text});
+        } else if (data.code === 'speechUnknown') {
+          requiredNode('speechOptions').setAttribute('open','');
+          reject(new Error(t('speechUnknown')));
+        } else fail();
+      };
+      resetTimer();
+      worker.postMessage({audio,language}, [audio.buffer]);
+    });
+  } catch (error) {
+    releaseSpeech();
+    requiredNode('whisperProgress').style.display = 'none';
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    worker.onmessage = worker.onerror = worker.onmessageerror = null;
+    cancelSpeech = cancel.onclick = null;
+    cancel.hidden = true;
+    if (speechWorker) idleSpeechTimer = window.setTimeout(releaseSpeech, 60000);
   }
-  return app._whisperPipeline;
 }
 
 /** @param {ArrayBuffer} buffer */
@@ -2076,7 +2091,8 @@ async function decodeSpeech(buffer) {
   /** @type {PodWindow} */ const app = window;
   const audioCtx = new (app.AudioContext || app.webkitAudioContext)({ sampleRate: 16000 });
   try {
-    return await audioCtx.decodeAudioData(buffer);
+    const decoded = await audioCtx.decodeAudioData(buffer);
+    return decoded.getChannelData(0).slice();
   } finally {
     await audioCtx.close();
   }
@@ -2256,20 +2272,7 @@ async function analyze(bookText = '') {
           if (!audioResp.ok) throw new Error('Failed to download audio for browser transcription');
           const audioBlob = await audioResp.blob();
           bar.style.width = '55%';
-          wsTxt.textContent = t('speechLoading');
-
-          const transcribe = await loadWhisper();
-          bar.style.width = '65%';
-          wsTxt.textContent = 'Transcribing in browser...';
-
-          const arrayBuf = await audioBlob.arrayBuffer();
-          const audioBuf = await decodeSpeech(arrayBuf);
-          const audioData = audioBuf.getChannelData(0);
-
-          const whisperResult = await recognizeSpeech(transcribe, audioData, version);
-          bar.style.width = '80%';
-          wsTxt.textContent = 'Browser transcription complete. Analyzing...';
-
+          const whisperResult = await recognizeSpeech(await decodeSpeech(await audioBlob.arrayBuffer()), version);
           if (version !== materialVersion) throw new Error(t('materialChanged'));
           text = await showTranscriptReview(whisperResult.text);
 
