@@ -1290,13 +1290,14 @@ const I18N = {
     sendToVireonix: 'I agree to send this material to Vireonix for this analysis.',
     confirmSharing: 'Confirm sharing with Vireonix first.',
     materialChanged: 'Input or provider changed. Review your selection and start again.',
-    audioNotice: 'Uploaded audio and video may go to Groq for transcription. Without captions, Groq may transcribe up to 15 minutes of linked audio. Browser fallback downloads Whisper. The selected provider receives the transcript.',
+    audioNotice: 'Uploaded audio and video may go to Groq for transcription. Without captions, Groq may transcribe up to 15 minutes of linked audio. Browser transcription downloads Whisper Small (about 260 MB on first use). The selected provider receives the transcript.',
     speechOptions: 'Browser transcription',
     speechLanguage: 'Recording language',
     speechAuto: 'Detect automatically',
     speechHelp: 'Only used when Whisper runs in this browser. If the language is wrong, cancel the preview, choose the language here and retry.',
     speechUnknown: 'Could not detect speech. Choose the recording language under Browser transcription and retry.',
     speechDetecting: 'Checking the recording language…',
+    speechLoading: 'Loading Whisper Small (about 260 MB on first use)…',
     invalidMaterial: 'Check the link or file and confirm sharing again.',
     materialTooLarge: 'Choose a smaller file or analyze one chapter at a time.',
     analysisBusy: 'Too many requests. Wait a minute before trying again.',
@@ -1377,13 +1378,14 @@ const I18N = {
     sendToVireonix: 'Разрешаю отправить этот материал в Vireonix для текущего разбора.',
     confirmSharing: 'Подтвердите отправку в Vireonix.',
     materialChanged: 'Изменился материал или провайдер. Проверьте выбор и запустите анализ снова.',
-    audioNotice: 'Загруженное аудио или видео может быть отправлено в Groq для расшифровки. Если субтитров нет, Groq может распознать до 15 минут аудио по ссылке. Для распознавания в браузере загрузится Whisper. Текст получит выбранный провайдер.',
+    audioNotice: 'Загруженное аудио или видео может быть отправлено в Groq для расшифровки. Если субтитров нет, Groq может распознать до 15 минут аудио по ссылке. При первом распознавании в браузере загрузится Whisper Small (около 260 МБ). Текст получит выбранный провайдер.',
     speechOptions: 'Распознавание в браузере',
     speechLanguage: 'Язык записи',
     speechAuto: 'Определить автоматически',
     speechHelp: 'Только для Whisper в браузере. Если язык определился неверно, отмените просмотр, выберите язык здесь и повторите анализ.',
     speechUnknown: 'Не удалось определить язык. Выберите язык записи в разделе «Распознавание в браузере» и повторите анализ.',
     speechDetecting: 'Определяем язык записи…',
+    speechLoading: 'Загружаем Whisper Small (около 260 МБ при первом запуске)…',
     invalidMaterial: 'Проверьте ссылку или файл и снова подтвердите отправку.',
     materialTooLarge: 'Выберите файл поменьше или разбирайте книгу по главам.',
     analysisBusy: 'Слишком много запросов. Повторите попытку через минуту.',
@@ -1464,13 +1466,14 @@ const I18N = {
     sendToVireonix: '我同意将此材料发送给 Vireonix 进行本次分析。',
     confirmSharing: '请先确认发送至 Vireonix。',
     materialChanged: '材料或服务商已更改。请确认后重新开始。',
-    audioNotice: '上传的音视频可能发送至 Groq 进行转录。没有字幕时，Groq 可能会转录链接音频的前 15 分钟。浏览器转录需下载 Whisper。所选服务商将收到转录文本。',
+    audioNotice: '上传的音视频可能发送至 Groq 进行转录。没有字幕时，Groq 可能会转录链接音频的前 15 分钟。首次在浏览器中转录需下载 Whisper Small（约 260 MB）。所选服务商将收到转录文本。',
     speechOptions: '浏览器语音识别',
     speechLanguage: '录音语言',
     speechAuto: '自动检测',
     speechHelp: '仅用于浏览器中的 Whisper。若语言有误，请取消预览，在此选择语言后重试。',
     speechUnknown: '无法识别语言。请在浏览器语音识别中选择录音语言后重试。',
     speechDetecting: '正在检测录音语言…',
+    speechLoading: '正在加载 Whisper Small（首次约 260 MB）…',
     invalidMaterial: '请检查链接或文件，然后重新确认发送。',
     materialTooLarge: '请选择较小的文件或逐章分析。',
     analysisBusy: '请求过多，请稍等一分钟后重试。',
@@ -1831,10 +1834,10 @@ async function transcribeFile() {
 
   // 2. Fallback: Whisper.js small in browser
   try {
-    statusTxt.textContent = 'Loading Whisper AI model (~240MB first time, cached after)...';
+    statusTxt.textContent = t('speechLoading');
     bar.style.width = '15%';
 
-    const transcribe = await loadWhisper('small');
+    const transcribe = await loadWhisper();
     bar.style.width = '30%';
     statusTxt.textContent = 'Decoding audio...';
 
@@ -2056,15 +2059,14 @@ async function recognizeSpeech(asr, audio, version) {
   return result;
 }
 
-/** @param {'base'|'small'} size */
-async function loadWhisper(size) {
+async function loadWhisper() {
   /** @type {PodWindow} */ const app = window;
   if (!app._whisperPipeline) {
     const source = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.1';
     /** @type {{pipeline: (task: 'automatic-speech-recognition', model: string, options: {dtype: 'q8'}) => Promise<Transcriber>}} */
     const { pipeline } = await import(source);
     if (typeof pipeline !== 'function') throw new Error('Transcription unavailable');
-    app._whisperPipeline = await pipeline('automatic-speech-recognition', 'onnx-community/whisper-' + size, { dtype: 'q8' });
+    app._whisperPipeline = await pipeline('automatic-speech-recognition', 'onnx-community/whisper-small', { dtype: 'q8' });
   }
   return app._whisperPipeline;
 }
@@ -2254,9 +2256,9 @@ async function analyze(bookText = '') {
           if (!audioResp.ok) throw new Error('Failed to download audio for browser transcription');
           const audioBlob = await audioResp.blob();
           bar.style.width = '55%';
-          wsTxt.textContent = 'Loading Whisper AI model (~50MB, cached)...';
+          wsTxt.textContent = t('speechLoading');
 
-          const transcribe = await loadWhisper('base');
+          const transcribe = await loadWhisper();
           bar.style.width = '65%';
           wsTxt.textContent = 'Transcribing in browser...';
 
