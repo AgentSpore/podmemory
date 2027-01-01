@@ -54,7 +54,7 @@ function bookSetup() {
   ctx.publicModel = 'apiaifree:free-ai';
   const picker = {innerHTML: '', style: {}, querySelectorAll: () => ctx.boxes};
   const nodes = {chapterPicker:picker, fileStatus:ctx.fileStatus, modelSelect:{value:'vireonix:auto'},
-    transcriptInput:{value:''}, urlInput:{value:''}, whisperProgress:{style:{}}};
+    pasteInput:{value:'old text'}, transcriptInput:{value:''}, urlInput:{value:''}, whisperProgress:{style:{}}};
   ctx.document.getElementById = id => nodes[id];
   ctx.document.querySelector = () => null;
   ctx.document.querySelectorAll = () => { throw new Error('Unscoped chapter selection'); };
@@ -77,8 +77,9 @@ function bookSetup() {
 }
 
 test('only current book selections are submitted after replacing a file', async () => {
-  const {ctx,picker} = bookSetup();
+  const {ctx,picker,nodes} = bookSetup();
   ctx.open('A');
+  assert.equal(nodes.pasteInput.value,'');
   ctx.open('B');
   ctx.showChapterPicker(ctx.window._bookChapters);
   assert.equal((picker.innerHTML.match(/chapter-cb/g)||[]).length,2);

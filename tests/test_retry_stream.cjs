@@ -36,7 +36,7 @@ function streamResponse(body, chunk = 7) {
 
 // Runs analyze() in a sandbox: the first stream asks for the browser fallback,
 // the transcription step is stubbed, and `retry` is the synthetic retry stream.
-async function run({ retry, first, change, repeat } = {}) {
+async function run({ pasted="", link="https://example.invalid/episode", retry, first, change, repeat, status, model="groq:auto" } = {}) {
   const toasts = [];
   const rendered = [];
   const el = () => ({ disabled: false, style: {}, classList: { add() {}, remove() {} }, textContent: '', innerHTML: '', value: '' });
@@ -49,7 +49,7 @@ async function run({ retry, first, change, repeat } = {}) {
       decodeAudioData() { return { getChannelData: () => new Float32Array(1) }; }
       close() {}
     },
-    materialVersion: 0, uploadedFile: null, fileTranscript: null,
+    publicModel: "apiaifree:free-ai", materialVersion: 0, uploadedFile: null, fileTranscript: null,
     takeConsent: () => ({}), t: k => k, esc: String,
     showTranscriptReview: async text => {
       if (change === 'during') ctx.materialVersion++;
@@ -62,14 +62,17 @@ async function run({ retry, first, change, repeat } = {}) {
       if (url === '/api/analyze-stream') {
         ctx.payload = JSON.parse(options.body);
         ctx.calls = (ctx.calls || 0) + 1;
+        if (status && ctx.calls === (first === fallback ? 2 : 1)) return {ok:false,status,body:null};
         return ctx.calls === 1 ? streamResponse(first) : streamResponse(retry);
       }
       return { ok: true, blob: async () => ({ arrayBuffer: async () => new ArrayBuffer(1) }) };
     },
   });
   ctx.window.AudioContext = ctx.AudioContext;
-  nodes.urlInput = { ...el(), value: 'https://example.invalid/episode' };
-  nodes.modelSelect = { ...el(), value: 'groq:auto' };
+  nodes.urlInput = { ...el(), value: link };
+  nodes.pastePanel = {setAttribute(name,value) { this[name] = value; }};
+  nodes.pasteInput = { ...el(), value: pasted };
+  nodes.modelSelect = { ...el(), value: model };
   vm.runInContext(source, ctx);
   const pending = ctx.analyze();
   if (change === 'before') {
@@ -177,4 +180,43 @@ test('a late error leaves the new file status intact', async () => {
   assert.equal(ctx.document.getElementById('fileStatusText').textContent, 'New file');
   assert.deepEqual(rendered, []);
   assert.deepEqual(toasts, [['error', 'materialChanged']]);
+});
+
+for (const [status, key] of [[422,'invalidMaterial'],[413,'materialTooLarge'],[429,'analysisBusy'],[503,'analysisOffline']]) {
+  test(`HTTP ${status} gives an actionable message on both analysis paths`, async () => {
+    for (const first of ['',fallback]) {
+      const {ctx, rendered, toasts} = await run({first,status});
+      assert.equal(ctx.calls,first ? 2 : 1);
+      assert.equal(ctx.document.getElementById('fileStatusText').textContent,key);
+      assert.deepEqual(toasts,[['error',key]]);
+      assert.equal(rendered.length,0);
+      assert.equal(ctx.document.getElementById('analyzeBtn').disabled,false);
+    }
+  });
+}
+
+for (const [message,key] of [
+  ['API AI Free is unavailable. Please try again later.', 'publicRetry'],
+  ['NO_SUBTITLES: Audio could not be downloaded.', 'missingCaptions'],
+]) {
+  test(`single public provider keeps link and offers ${key}`,async () => {
+    const first=sse([{stage:'error',message}]);
+    const {ctx,toasts}=await run({first,model:'apiaifree:free-ai'});
+    assert.equal(ctx.document.getElementById('fileStatusText').textContent,key);
+    assert.deepEqual(toasts,key==='publicRetry' ? [] : [['error',key]]);
+    assert.equal(ctx.calls,1);
+    assert.equal(ctx.document.getElementById('urlInput').value,'https://example.invalid/episode');
+  });
+}
+
+test('pasted text is explicit and never silently mixed with a link', async () => {
+  const mixed = await run({pasted:'Sample'});
+  assert.equal(mixed.ctx.calls, undefined);
+  assert.equal(mixed.ctx.document.getElementById('pastePanel').open,'');
+  assert.deepEqual(mixed.toasts,[['error','oneSource']]);
+  const {ctx,rendered} = await run({pasted:' Example ',link:'',
+    first:sse([{stage:'done',data:{title:'Example'}}])});
+  assert.equal(ctx.payload.text,'Example');
+  assert.equal(ctx.payload.url,'');
+  assert.equal(rendered.length,1);
 });

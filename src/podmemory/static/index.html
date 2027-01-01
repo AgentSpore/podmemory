@@ -310,6 +310,10 @@ header {
 
 /* ─── Results ─── */
 .results { display: none; margin-top: 32px; }
+#pastePanel summary { padding: 12px 0; cursor:pointer; color:var(--text2); }
+#pasteInput { width:100%; padding:12px; font:inherit; border:1px solid var(--border); border-radius:12px; background:transparent; color:inherit; }
+.study-note { margin:12px 0; color:var(--text2); font-size:.94rem; line-height:1.5; overflow-wrap:anywhere; }
+.fc-preview { overflow-wrap:anywhere; min-width:0; }
 .results.visible { display: block; }
 
 .result-card {
@@ -429,7 +433,7 @@ header {
   border-top: 1px dashed var(--border-light);
 }
 
-.fc-preview.revealed .fc-a { display: block; }
+.fc-preview.revealed .fc-a { display: block; color:var(--text); font:inherit; line-height:1.5; }
 
 /* Vocabulary */
 .vocab-grid { display: flex; flex-direction: column; gap: 6px; }
@@ -1082,6 +1086,11 @@ nav { position: absolute; top: 21px; bottom: auto; gap: 3px; border: 0; box-shad
     <input type="text" class="url-input" id="urlInput" data-i18n-placeholder="urlPlaceholder" placeholder="YouTube, VK, Habr, Wikipedia…" autocomplete="off" spellcheck="false">
 
     </div>
+    <details id="pastePanel">
+      <summary data-i18n="pasteText">Paste text</summary>
+      <label class="field-label" for="pasteInput" data-i18n="pasteText">Paste text</label>
+      <textarea id="pasteInput" rows="4" autocomplete="off"></textarea>
+    </details>
     <div class="or-divider" data-i18n="orFile">or</div>
 
     <input type="file" id="fileInput" accept="audio/*,video/*,.pdf,.epub,.mp3,.mp4,.m4a,.webm,.ogg,.wav,.mov">
@@ -1110,6 +1119,7 @@ nav { position: absolute; top: 21px; bottom: auto; gap: 3px; border: 0; box-shad
       </div>
     </div>
 
+    <p class="study-note" data-i18n="modelHelp"></p>
     <div class="model-row">
       <label class="field-label" for="modelSelect" data-i18n="modelLabel">Model</label>
       <select class="model-select" id="modelSelect"><option value="">Loading...</option></select>
@@ -1183,17 +1193,19 @@ nav { position: absolute; top: 21px; bottom: auto; gap: 3px; border: 0; box-shad
     </div>
     <div class="quiz-complete" id="quizComplete">
       <h2 data-i18n="done">Done!</h2>
-      <p style="color:var(--text2)" data-i18n="sessionComplete">Session complete. Here are your stats:</p>
+      <p style="color:var(--text2)" data-i18n="selfRating">Session complete. Here are your stats:</p>
       <div class="quiz-stats">
         <div><div class="quiz-stat-value" id="statReviewed">0</div><div class="quiz-stat-label" data-i18n="reviewed">Reviewed</div></div>
-        <div><div class="quiz-stat-value" id="statCorrect">0</div><div class="quiz-stat-label" data-i18n="correct">Correct</div></div>
-        <div><div class="quiz-stat-value" id="statAccuracy">0%</div><div class="quiz-stat-label" data-i18n="accuracy">Accuracy</div></div>
+        <div><div class="quiz-stat-value" id="statCorrect">0</div><div class="quiz-stat-label" data-i18n="goodRating">Correct</div></div>
+        <div><div class="quiz-stat-value" id="statAccuracy">0%</div><div class="quiz-stat-label" data-i18n="goodShare">Accuracy</div></div>
       </div>
+      <p class="study-note" role="status" id="quizNext"></p>
       <button id="quizBack" class="action-btn primary" onclick="switchTab('analyze')" style="max-width:200px;margin:0 auto" data-i18n="back">← Back</button>
     </div>
     <div class="empty-state" id="quizEmpty">
-      <h3 data-i18n="noCards">No cards due</h3>
-      <p data-i18n="noCardsHint">Analyze a video and save it to start learning.</p>
+      <h3 id="quizEmptyTitle">No cards due</h3>
+      <p id="quizEmptyHint"></p>
+      <div id="otherDecks" hidden><button class="action-btn" onclick="initQuiz()" data-i18n="allDue">Review other cards</button></div>
     </div>
   </section>
 
@@ -1267,6 +1279,12 @@ const I18N = {
     confirmSharing: 'Confirm sharing with Vireonix first.',
     materialChanged: 'Input or provider changed. Review your selection and start again.',
     audioNotice: 'Uploaded audio and video may go to Groq for transcription. Without captions, Groq may transcribe up to 15 minutes of linked audio. Browser fallback downloads Whisper. The selected provider receives the transcript.',
+    invalidMaterial: 'Check the link or file and confirm sharing again.',
+    materialTooLarge: 'Choose a smaller file or analyze one chapter at a time.',
+    analysisBusy: 'Too many requests. Wait a minute before trying again.',
+    analysisOffline: 'Analysis is temporarily unavailable. Try again later.',
+    publicRetry: 'API AI Free is unavailable. Confirm sharing again when you retry.',
+    missingCaptions: 'No subtitles or audio available. Upload an audio or video file you have permission to share.',
     providerUnavailable: 'This provider is unavailable. Choose a different provider and try again.',
     modelsFailed: 'Reload to get models',
     videoRestricted: 'This video is unavailable here. Try another public link or upload a file you have permission to use.',
@@ -1283,9 +1301,24 @@ const I18N = {
     done: 'Done!',
     sessionComplete: 'Session complete. Here are your stats:',
     noCards: 'No cards due',
-    noCardsHint: 'Analyze a video and save it to start learning.',
+    pasteText: 'Paste text',
+    oneSource: 'Use one source. Clear the link or the pasted text.',
+    storageError: 'Could not save in this browser. Check available space and retry.',
+    replaceLibrary: 'Replace the library or review progress included in this backup? This cannot be undone.',
+    saveHint: 'Save in this browser before leaving. Rate cards in Quiz to schedule reviews.',
+    savedHint: 'Saved in this browser. Open Quiz to review these cards.',
+    nextReview: 'Next review in Quiz on this browser',
+    moreDue: 'More cards due in Quiz',
+    saveQuiz: 'Save & quiz',
+    modelHelp: 'Choose who will process your material.',
+    selfRating: 'Your ratings for this session',
+    goodRating: 'Good or easy',
+    goodShare: 'Share',
+    noCardsHint: 'Analyze a link, text or file and save the cards.',
+    caughtUp: 'All caught up for now',
+    allDue: 'Review other cards',
     tabAnalyze: 'Analyze', tabLibrary: 'Library', tabQuiz: 'Quiz',
-    emptyLib: 'Empty library', emptyLibHint: 'Analyze a video to get started.',
+    emptyLib: 'Empty library', emptyLibHint: 'Add a link, text or file, then save your analysis.',
     noMatches: 'No matches', noMatchesHint: 'Try another search',
     saved: 'Saved!', deleted: 'Deleted', exported: 'Exported!',
     analysisComplete: 'Analysis complete!',
@@ -1327,6 +1360,12 @@ const I18N = {
     confirmSharing: 'Подтвердите отправку в Vireonix.',
     materialChanged: 'Изменился материал или провайдер. Проверьте выбор и запустите анализ снова.',
     audioNotice: 'Загруженное аудио или видео может быть отправлено в Groq для расшифровки. Если субтитров нет, Groq может распознать до 15 минут аудио по ссылке. Для распознавания в браузере загрузится Whisper. Текст получит выбранный провайдер.',
+    invalidMaterial: 'Проверьте ссылку или файл и снова подтвердите отправку.',
+    materialTooLarge: 'Выберите файл поменьше или разбирайте книгу по главам.',
+    analysisBusy: 'Слишком много запросов. Повторите попытку через минуту.',
+    analysisOffline: 'Анализ временно недоступен. Попробуйте позже.',
+    publicRetry: 'API AI Free временно недоступен. При повторе снова разрешите отправку.',
+    missingCaptions: 'Субтитры и звук недоступны. Загрузите аудио или видео, которое вы вправе передавать на анализ.',
     providerUnavailable: 'Сервис анализа недоступен. Выберите другого провайдера и повторите попытку.',
     modelsFailed: 'Обновите страницу для загрузки моделей',
     videoRestricted: 'Видео недоступно. Укажите другую публичную ссылку или загрузите файл, который вы вправе использовать.',
@@ -1343,9 +1382,24 @@ const I18N = {
     done: '\u0413\u043e\u0442\u043e\u0432\u043e!',
     sessionComplete: '\u0421\u0435\u0441\u0441\u0438\u044f \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u0430. \u0412\u0430\u0448\u0438 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u044b:',
     noCards: '\u041d\u0435\u0442 \u043a\u0430\u0440\u0442\u043e\u0447\u0435\u043a',
-    noCardsHint: '\u041f\u0440\u043e\u0430\u043d\u0430\u043b\u0438\u0437\u0438\u0440\u0443\u0439\u0442\u0435 \u0432\u0438\u0434\u0435\u043e \u0438 \u0441\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u0435, \u0447\u0442\u043e\u0431\u044b \u043d\u0430\u0447\u0430\u0442\u044c.',
+    pasteText: 'Вставить текст',
+    oneSource: 'Оставьте один источник. Уберите ссылку или текст.',
+    storageError: 'Не удалось сохранить в браузере. Проверьте свободное место и повторите.',
+    replaceLibrary: 'Заменить библиотеку или расписание данными из копии? Отменить замену нельзя.',
+    saveHint: 'Сохраните в этом браузере до выхода. Оцените карточки в квизе, чтобы назначить повторение.',
+    savedHint: 'Сохранено в этом браузере. Повторяйте карточки в квизе.',
+    nextReview: 'Следующее повторение в квизе в этом браузере',
+    moreDue: 'Ещё к повторению в квизе',
+    saveQuiz: 'Сохранить и начать квиз',
+    modelHelp: 'Выберите сервис для обработки материала.',
+    selfRating: 'Ваши оценки за эту сессию',
+    goodRating: 'Хорошо или легко',
+    goodShare: 'Доля',
+    noCardsHint: 'Добавьте ссылку, текст или файл и сохраните карточки.',
+    caughtUp: 'Пока всё повторили',
+    allDue: 'Повторить другие карточки',
     tabAnalyze: '\u0410\u043d\u0430\u043b\u0438\u0437', tabLibrary: '\u0411\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430', tabQuiz: '\u041a\u0432\u0438\u0437',
-    emptyLib: '\u0411\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430 \u043f\u0443\u0441\u0442\u0430', emptyLibHint: '\u041f\u0440\u043e\u0430\u043d\u0430\u043b\u0438\u0437\u0438\u0440\u0443\u0439\u0442\u0435 \u0432\u0438\u0434\u0435\u043e \u0434\u043b\u044f \u043d\u0430\u0447\u0430\u043b\u0430.',
+    emptyLib: '\u0411\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430 \u043f\u0443\u0441\u0442\u0430', emptyLibHint: 'Добавьте ссылку, текст или файл и сохраните результат.',
     noMatches: '\u041d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e', noMatchesHint: '\u041f\u043e\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0434\u0440\u0443\u0433\u043e\u0439 \u0437\u0430\u043f\u0440\u043e\u0441',
     saved: '\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u043e!', deleted: '\u0423\u0434\u0430\u043b\u0435\u043d\u043e', exported: '\u042d\u043a\u0441\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u043d\u043e!',
     analysisComplete: '\u0410\u043d\u0430\u043b\u0438\u0437 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043d!',
@@ -1387,6 +1441,12 @@ const I18N = {
     confirmSharing: '请先确认发送至 Vireonix。',
     materialChanged: '材料或服务商已更改。请确认后重新开始。',
     audioNotice: '上传的音视频可能发送至 Groq 进行转录。没有字幕时，Groq 可能会转录链接音频的前 15 分钟。浏览器转录需下载 Whisper。所选服务商将收到转录文本。',
+    invalidMaterial: '请检查链接或文件，然后重新确认发送。',
+    materialTooLarge: '请选择较小的文件或逐章分析。',
+    analysisBusy: '请求过多，请稍等一分钟后重试。',
+    analysisOffline: '分析服务暂时不可用，请稍后重试。',
+    publicRetry: 'API AI Free 暂时不可用。请稍后重新确认发送并再次分析。',
+    missingCaptions: '无法获取字幕或音频。请上传您有权分享的音频或视频文件。',
     providerUnavailable: '该服务暂时不可用。请选择其他服务商并重试。',
     modelsFailed: '请刷新页面加载模型',
     videoRestricted: '该视频不可用。请尝试其他公开链接或上传您有权使用的文件。',
@@ -1403,9 +1463,24 @@ const I18N = {
     done: '\u5b8c\u6210\uff01',
     sessionComplete: '\u7ec3\u4e60\u5b8c\u6210\u3002\u4ee5\u4e0b\u662f\u4f60\u7684\u7ed3\u679c\uff1a',
     noCards: '\u6ca1\u6709\u5f85\u590d\u4e60\u7684\u5361\u7247',
-    noCardsHint: '\u5206\u6790\u89c6\u9891\u5e76\u4fdd\u5b58\u4ee5\u5f00\u59cb\u5b66\u4e60\u3002',
+    pasteText: '粘贴文本',
+    oneSource: '请只保留链接或文本。',
+    storageError: '保存失败，请检查浏览器空间后重试。',
+    replaceLibrary: '是否用备份覆盖资料库或复习记录？无法撤销。',
+    saveHint: '离开前保存到本浏览器。在测验中评分以安排复习。',
+    savedHint: '已保存至本浏览器。请在测验中复习。',
+    nextReview: '下次在此浏览器中测验复习',
+    moreDue: '待复习卡片',
+    saveQuiz: '保存并测验',
+    modelHelp: '选择处理材料的服务。',
+    selfRating: '本次自评',
+    goodRating: '良好或简单',
+    goodShare: '占比',
+    noCardsHint: '分析链接、文本或文件并保存卡片。',
+    caughtUp: '暂时已完成复习',
+    allDue: '复习其他卡片',
     tabAnalyze: '\u5206\u6790', tabLibrary: '\u56fe\u4e66\u9986', tabQuiz: '\u6d4b\u9a8c',
-    emptyLib: '\u56fe\u4e66\u9986\u4e3a\u7a7a', emptyLibHint: '\u5206\u6790\u89c6\u9891\u4ee5\u5f00\u59cb\u3002',
+    emptyLib: '\u56fe\u4e66\u9986\u4e3a\u7a7a', emptyLibHint: '添加链接、文本或文件并保存分析。',
     noMatches: '\u672a\u627e\u5230', noMatchesHint: '\u8bf7\u5c1d\u8bd5\u5176\u4ed6\u641c\u7d22',
     saved: '\u5df2\u4fdd\u5b58\uff01', deleted: '\u5df2\u5220\u9664', exported: '\u5df2\u5bfc\u51fa\uff01',
     analysisComplete: '\u5206\u6790\u5b8c\u6210\uff01',
@@ -1419,7 +1494,7 @@ const I18N = {
   }
 };
 
-const storedLang = localStorage.getItem('pm_lang');
+const storedLang = localStorage.getItem('pm_lang') || navigator.language.split('-')[0];
 /** @type {Language} */
 let currentLang = storedLang === 'zh' || storedLang === 'ru' ? storedLang : 'en';
 
@@ -1454,6 +1529,7 @@ requiredNode('langToggle').onclick = () => {
   currentLang = LANGS[(idx + 1) % LANGS.length];
   localStorage.setItem('pm_lang', currentLang);
   applyLang();
+  updateReviewHints();
 };
 
 applyLang();
@@ -1497,6 +1573,12 @@ let toastTimer;
 /** @param {string} msg */
 function toast(msg, type = '') {
   const el = requiredNode('toast');
+  const status = document.getElementById('resultStatus');
+  if (status && type === 'success' && msg === t('analysisComplete')) {
+    status.dataset.i18n = 'analysisComplete';
+    status.textContent = msg;
+    return;
+  }
   el.textContent = msg;
   el.className = 'visible' + (type ? ' ' + type : '');
   clearTimeout(toastTimer);
@@ -1505,7 +1587,7 @@ function toast(msg, type = '') {
 
 // ─── Tab Navigation ───
 /** @param {string} tab */
-function switchTab(tab) {
+function switchTab(tab, deckId = '') {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(button => {
     const active = button.getAttribute('data-tab') === tab;
@@ -1514,7 +1596,7 @@ function switchTab(tab) {
   });
   requiredNode('screen' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add('active');
   if (tab === 'library') renderLibrary();
-  if (tab === 'quiz') initQuiz();
+  if (tab === 'quiz') initQuiz(deckId);
 }
 
 const keylessModel = 'vireonix:auto';
@@ -1540,7 +1622,7 @@ function resetSharing() {
 modelPicker.addEventListener('change', resetSharing);
 window.addEventListener('pageshow', resetSharing);
 document.addEventListener('input', event => {
-  if (event.target instanceof Element && event.target.matches('#urlInput, .chapter-cb')) resetSharing();
+  if (event.target instanceof Element && event.target.matches('#urlInput, #pasteInput, .chapter-cb')) resetSharing();
 });
 
 /** @param {string} model */
@@ -1636,6 +1718,8 @@ function selectFile(file) {
   requiredNode('chapterPicker').innerHTML = '';
   const input = requiredNode('urlInput');
   if (input && 'value' in input) input.value = '';
+  const pasted = requiredNode('pasteInput');
+  if ('value' in pasted) pasted.value = '';
   uploadedFile = file;
   fileTranscript = null;
   fileStatus.style.display = '';
@@ -1898,20 +1982,43 @@ async function decodeSpeech(buffer) {
   }
 }
 
+/** @param {Response} response */
+function analysisReader(response) {
+  if (!response.ok) {
+    if (response.status === 413) throw new Error(t('materialTooLarge'));
+    if (response.status === 429) throw new Error(t('analysisBusy'));
+    if ([400, 422].includes(response.status)) throw new Error(t('invalidMaterial'));
+    throw new Error(t('analysisOffline'));
+  }
+  if (!response.body) throw new Error(t('analysisOffline'));
+  return response.body.getReader();
+}
+
 async function analyze(bookText = '') {
   /** @type {PodWindow} */ const app = window;
   const btn = requiredNode('analyzeBtn');
   if ('disabled' in btn && btn.disabled) return;
   const input = requiredNode('urlInput');
   const url = !bookText && input && 'value' in input ? String(input.value).trim() : '';
-  let text = bookText.trim();
+  const paste = document.getElementById('pasteInput');
+  const pasted = !bookText && paste && 'value' in paste ? String(paste.value).trim() : '';
+  if (pasted && (url || uploadedFile)) {
+    const panel = document.getElementById('pastePanel');
+    if (panel) panel.setAttribute('open','');
+    return toast(t('oneSource'), 'error');
+  }
+  let text = bookText.trim() || pasted;
   const pickerElement = requiredNode('modelSelect');
   const model = pickerElement && 'value' in pickerElement ? String(pickerElement.value) : '';
-  if (!model) return toast(t('chooseModel'), 'error');
+  if (!model) {
+    pickerElement.focus();
+    return toast(t('chooseModel'), 'error');
+  }
   const consent = takeConsent(model);
   if (!consent) return;
+  requiredNode('toast').className = '';
   const version = materialVersion;
-  if (url || bookText) {
+  if (url || text) {
     app._bookChapters = null;
     requiredNode('chapterPicker').innerHTML = '';
     uploadedFile = null;
@@ -1984,6 +2091,11 @@ async function analyze(bookText = '') {
   /** @param {StreamEvent} evt */
   function handleFailure(evt) {
     if (evt.stage !== 'error') return;
+    if (evt.message?.startsWith('NO_SUBTITLES:')) throw new Error(t('missingCaptions'));
+    if (model === publicModel && (evt.data?.recovery === 'select_provider' ||
+        evt.message === 'API AI Free is unavailable. Please try again later.')) {
+      throw new Error(t('publicRetry'));
+    }
     if (evt.data?.recovery === 'select_provider') {
       pickerElement?.focus?.();
       throw new Error(t('providerUnavailable'));
@@ -2004,8 +2116,7 @@ async function analyze(bookText = '') {
       body: JSON.stringify({ url, text, model, ...consent, source_type }),
     });
 
-    if (!resp.body) throw new Error('Missing analysis stream');
-    const reader = resp.body.getReader();
+    const reader = analysisReader(resp);
     const decoder = new TextDecoder();
     let buffer = '';
     /** @type {Analysis | null} */
@@ -2069,8 +2180,7 @@ async function analyze(bookText = '') {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ url: '', text, model, source_type: 'video', ...consent }),
           });
-          if (!reResp.body) throw new Error('Missing recovery stream');
-          finalData = await readRetryStream(reResp.body.getReader(), evt => {
+          finalData = await readRetryStream(analysisReader(reResp), evt => {
             handleFailure(evt);
             bar.style.width = Math.max(80, evt.progress ?? 80) + '%';
             wsTxt.textContent = evt.message ?? '';
@@ -2101,8 +2211,14 @@ async function analyze(bookText = '') {
   } catch (e) {
     progress.style.display = 'none';
     if (version !== materialVersion) return toast(t('materialChanged'), 'error');
-    statusTxt.textContent = errorMessage(e);
-    toast(errorMessage(e), 'error');
+    const message = errorMessage(e);
+    statusTxt.textContent = message;
+    if (message === t('publicRetry')) {
+      requiredNode('publicAiConsent').focus?.();
+      btn.scrollIntoView?.({ block: 'nearest' });
+    } else {
+      toast(message, 'error');
+    }
   } finally { setAnalyzing(false); }
 }
 
@@ -2113,18 +2229,23 @@ function renderResults(d) {
   const isYT = d.url && (d.url.includes('youtube') || d.url.includes('youtu.be'));
   const vid = isYT && d.url ? d.url.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/)?.[1] : null;
 
-  let h = `<div class="result-card"><div class="card-label"><span data-i18n="analysis">${t('analysis')}</span></div>
-    <h2 class="result-title">${esc(d.title)}</h2>
+  let h = `<div class="result-card"><div role="status" id="resultStatus"></div><h2 class="result-title">${esc(d.title)}</h2>`;
+  h += `<div class="result-actions">
+    <button class="action-btn primary" id="saveResult" onclick="saveToLibrary()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 3h10a2 2 0 012 2v12l-7-3-7 3V5a2 2 0 012-2z"/></svg><span data-i18n="save">${t('save')}</span></button>
+    <button class="action-btn" id="studyResult" onclick="startQuizFromResults()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2a6 6 0 00-2 11.65V16a2 2 0 004 0v-2.35A6 6 0 0010 2z"/></svg><span id="studyLabel"></span></button>
+    </div><p class="study-note" id="saveHint" role="status"></p>`;
+  if (d.flashcards?.length) h += `<div class="card-label"><span data-i18n="flashcardLabel">${t('flashcardLabel')}</span> · ${(d.flashcards||[]).length}</div><p class="study-note" data-i18n="quizHint">${t("quizHint")}</p><div class="flashcards-grid">
+    ${(d.flashcards||[]).map(fc=>`<button type="button" class="fc-preview" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.classList.toggle('revealed'))">
+    <span class="fc-q">${esc(fc.q)}</span><span class="fc-a">${esc(fc.a)}</span></button>`).join('')}</div>`;
+
+  h += '</div>';
+  h += `<div class="result-card"><div class="card-label"><span data-i18n="analysis">${t('analysis')}</span></div>
     <p class="result-tldr">${esc(d.tldr ?? '')}</p>
     <div class="result-meta">${(d.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}
     ${d.difficulty?`<span class="tag difficulty">${esc(d.difficulty)}</span>`:''}</div></div>`;
 
   h += `<div class="result-card"><div class="card-label"><span data-i18n="insights">${t('insights')}</span></div><ul class="insight-list">
     ${(d.key_insights||[]).map((x,i)=>`<li class="insight-item"><span class="insight-num">${i+1}</span><span>${esc(x)}</span></li>`).join('')}</ul></div>`;
-
-  h += `<div class="result-card"><div class="card-label"><span data-i18n="flashcardLabel">${t('flashcardLabel')}</span> · ${(d.flashcards||[]).length}</div><div class="flashcards-grid">
-    ${(d.flashcards||[]).map(fc=>`<button type="button" class="fc-preview" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.classList.toggle('revealed'))">
-    <span class="fc-q">${esc(fc.q)}</span><span class="fc-a">${esc(fc.a)}</span></button>`).join('')}</div></div>`;
 
   if (d.timestamps?.length) {
     h += `<div class="result-card"><div class="card-label"><span data-i18n="timestamps">${t('timestamps')}</span></div><ul class="ts-list">
@@ -2148,14 +2269,15 @@ function renderResults(d) {
   }
 
   h += `<div class="result-card"><div class="result-actions">
-    <button class="action-btn primary" onclick="saveToLibrary()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 3h10a2 2 0 012 2v12l-7-3-7 3V5a2 2 0 012-2z"/></svg><span data-i18n="save">${t('save')}</span></button>
-    <button class="action-btn" onclick="startQuizFromResults()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2a6 6 0 00-2 11.65V16a2 2 0 004 0v-2.35A6 6 0 0010 2z"/></svg><span data-i18n="quiz">${t('quiz')}</span></button>
     <button class="action-btn" onclick="downloadMd()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3v10m-3-3l3 3 3-3M4 14v2h12v-2"/></svg>.md</button>
     <button class="action-btn" onclick="exportAnki()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h12v12H4z"/><path d="M8 8h4M8 11h4"/></svg>Anki</button>
     </div></div>`;
 
   c.innerHTML = h;
+  refreshSaveState();
   c.classList.add('visible');
+  c.tabIndex = -1;
+  c.focus({preventScroll:true});
   c.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
 }
 
@@ -2168,15 +2290,35 @@ function tsToSec(ts) { const p = ts.split(':').map(Number); return p.length===3?
 Object.assign(window, { analyzeFullBook, analyzeSelectedChapters, exportAnki, downloadMd, startQuizFromResults });
 
 // ─── Save / Download / Library ───
+function refreshSaveState() {
+  const button = document.getElementById('saveResult');
+  if (!(button instanceof HTMLButtonElement) || !currentAnalysis) return;
+  const saved = library.some(a => a.id === currentAnalysis?.id);
+  button.disabled = saved;
+  const hint = requiredNode('saveHint');
+  hint.dataset.i18n = saved ? 'savedHint' : 'saveHint';
+  hint.textContent = t(hint.dataset.i18n);
+  const label = requiredNode('studyLabel');
+  label.dataset.i18n = saved ? 'quiz' : 'saveQuiz';
+  label.textContent = t(label.dataset.i18n);
+  requiredNode('studyResult').style.display = currentAnalysis.flashcards?.length ? '' : 'none';
+}
+
 function saveToLibrary() {
   const analysis = currentAnalysis;
   if (!analysis) return;
-  if (library.find(a => a.title === analysis.title && a.analyzed_at === analysis.analyzed_at))
-    return toast('Already saved', 'error');
-  library.unshift({ ...analysis, id: Date.now().toString(36) });
-  localStorage.setItem('pm_library', JSON.stringify(library));
-  toast(t('saved'), 'success');
+  const existing = library.find(a => a.id === analysis.id);
+  if (existing) return existing.id;
+  const item = { ...analysis, id: Date.now().toString(36) };
+  const next = [item, ...library];
+  try { localStorage.setItem('pm_library', JSON.stringify(next)); }
+  catch { toast(t('storageError'), 'error'); return; }
+  library = next;
+  currentAnalysis = item;
+  refreshSaveState();
+  if (item.flashcards?.length) requiredNode('studyResult').focus({preventScroll:true});
   updateQuizBadge();
+  return item.id;
 }
 
 async function exportAnki() {
@@ -2246,7 +2388,7 @@ librarySearch.oninput = () => renderLibrary(librarySearch.value);
 function viewAnalysis(id) {
   const a = library.find(x=>x.id===id); if (!a) return;
   currentAnalysis = a; switchTab('analyze');
-  setTimeout(() => renderResults(a), 100);
+  renderResults(a);
 }
 
 /** @param {string} id */
@@ -2256,6 +2398,7 @@ function deleteFromLibrary(id) {
   Object.keys(srData).forEach(k => { if (k.startsWith(id+':')) delete srData[k]; });
   localStorage.setItem('pm_sr', JSON.stringify(srData));
   renderLibrary(librarySearch.value);
+  refreshSaveState();
   updateQuizBadge(); toast(t('deleted'));
 }
 
@@ -2314,8 +2457,16 @@ requiredNode('importFile').onchange = e => {
       if (typeof ev.target?.result !== 'string') throw new Error('Expected text backup');
       const data = JSON.parse(ev.target.result);
       validateLibraryBackup(data);
-      if (data.library) { library = data.library; localStorage.setItem('pm_library', JSON.stringify(library)); }
-      if (data.srData) { srData = data.srData; localStorage.setItem('pm_sr', JSON.stringify(srData)); }
+      if ((library.length || Object.keys(srData).length) && !confirm(t('replaceLibrary'))) return;
+      try {
+        if (data.library) localStorage.setItem('pm_library', JSON.stringify(data.library));
+        if (data.srData) localStorage.setItem('pm_sr', JSON.stringify(data.srData));
+      } catch {
+        if (data.library) localStorage.setItem('pm_library', JSON.stringify(library));
+        return toast(t('storageError'), 'error');
+      }
+      if (data.library) library = data.library;
+      if (data.srData) srData = data.srData;
       renderLibrary(); updateQuizBadge();
       toast(`Imported ${library.length} analyses`, 'success');
     } catch { toast('Invalid file', 'error'); }
@@ -2350,8 +2501,34 @@ function updateQuizBadge() {
   badge.classList.toggle('visible', due.length > 0);
 }
 
-function initQuiz() {
-  const due = getDueCards();
+let reviewDeck = '';
+function updateReviewHints() {
+  const due = getDueCards().length;
+  let next = Infinity;
+  for (const item of library) {
+    if (reviewDeck && reviewDeck !== item.id) continue;
+    item.flashcards?.forEach((_,i) => {
+      const when = srData[item.id+':'+i]?.nextReview;
+      if (when > Date.now()) next = Math.min(next,when);
+    });
+  }
+  const time = Number.isFinite(next) ? new Date(next).toLocaleString(document.documentElement?.lang || undefined,
+    {dateStyle:'medium',timeStyle:'medium'}) : '';
+  const review = time ? t('nextReview') + ' · ' + time : '';
+  requiredNode('quizNext').textContent = [due ? t('moreDue')+' · '+due : '', review].filter(Boolean).join(' — ');
+  const emptyTitle = requiredNode('quizEmptyTitle');
+  emptyTitle.textContent = review ? t('caughtUp') : t('noCards');
+  requiredNode('quizEmptyHint').textContent = review || t('noCardsHint');
+  requiredNode('otherDecks').hidden = !(reviewDeck && due);
+}
+
+function initQuiz(deckId = '') {
+  reviewDeck = deckId;
+  quizSession = null;
+  requiredNode('quizRatings').classList.remove('visible');
+  updateQuizBadge();
+  updateReviewHints();
+  const due = getDueCards().filter(card => !deckId || card.key.startsWith(deckId+':'));
   const cont = requiredNode('quizContainer'), comp = requiredNode('quizComplete'), empty = requiredNode('quizEmpty');
   comp.classList.remove('visible');
   if (!due.length) { cont.style.display='none'; empty.style.display=''; return; }
@@ -2393,8 +2570,11 @@ ratings.forEach(btn => {
   btn.onclick = () => {
     if (!quizSession) return;
     const q = Number(btn.dataset.quality), c = quizSession.cards[quizSession.index];
-    srData[c.key] = sm2(c.sr, q);
-    localStorage.setItem('pm_sr', JSON.stringify(srData));
+    const next = { ...srData, [c.key]: sm2(c.sr, q) };
+    try { localStorage.setItem('pm_sr', JSON.stringify(next)); }
+    catch { return toast(t('storageError'), 'error'); }
+    srData = next;
+    updateQuizBadge();
     if (q >= 3) quizSession.correct++;
     quizSession.index++; showQuizCard();
   };
@@ -2409,20 +2589,20 @@ function finishQuiz() {
   requiredNode('statAccuracy').textContent = Math.round((quizSession.correct/quizSession.total)*100)+'%';
   quizSession = null;
   requiredNode('quizRatings').classList.remove('visible');
+  updateReviewHints();
   requiredNode('quizBack').focus();
   updateQuizBadge();
 }
 
 function startQuizFromResults() {
   if (!currentAnalysis) return;
-  const id = currentAnalysis.id;
-  if (!library.find(a=>a.id===id)) saveToLibrary();
-  switchTab('quiz');
+  const id = saveToLibrary();
+  if (id) switchTab('quiz', id);
 }
 
 // ─── Keyboard ───
 document.addEventListener('keydown', e => {
-  if (e.isComposing || e.defaultPrevented) return;
+  if (e.isComposing || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (e.key === 'Enter' && !e.shiftKey && e.target === requiredNode('urlInput')
       && requiredNode('screenAnalyze').classList.contains('active')) {
     e.preventDefault();

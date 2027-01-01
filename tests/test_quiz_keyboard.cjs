@@ -77,3 +77,47 @@ test('Enter in controls or during IME composition never sends material', () => {
   key(enter);
   assert.equal(context.submissions, 1);
 });
+
+test('review stays with the selected deck and ignores modified keys', () => {
+  const {context, get, key, saved} = session();
+  context.library.push({id:'two',title:'Other',flashcards:[{q:'Other',a:'Other'}]});
+  get('screenQuiz').classList.add('active');
+  context.initQuiz('one');
+  assert.equal(context.quizSession.total,1);
+  get('quizCard').click();
+  key({key:'3',ctrlKey:true});
+  assert.equal(saved.length,0);
+  key({key:'3'});
+  assert.equal(get('quizBadge').textContent,'1');
+  assert.ok(context.srData['one:0']);
+});
+
+test('failed write leaves the same card due, empty quiz clears stale ratings', () => {
+  const {context,get,key} = session();
+  context.toast = () => {};
+  context.localStorage.setItem = () => { throw Error('QuotaExceededError'); };
+  get('screenQuiz').classList.add('active');
+  context.initQuiz();
+  get('quizCard').click();
+  key({key:'3'});
+  assert.equal(context.getDueCards().length,1);
+  context.library=[];
+  context.initQuiz();
+  key({key:'3'});
+  assert.equal(context.quizSession,null);
+  assert.equal(get('quizRatings').classList.contains('visible'),false);
+});
+
+test('a completed deck shows its own next review and a route to other due cards', () => {
+  const {context,get} = session();
+  context.library.push({id:'two',title:'Other',flashcards:[{q:'Other',a:'Other'}]});
+  const next = Date.now()+86400000;
+  context.srData['one:0'] = {nextReview:next};
+  context.initQuiz('one');
+  assert.equal(context.quizSession,null);
+  assert.equal(get('quizEmptyTitle').textContent,'caughtUp');
+  assert.ok(get('quizEmptyHint').textContent.startsWith('nextReview'));
+  assert.equal(get('otherDecks').hidden,false);
+  context.initQuiz();
+  assert.equal(get('quizQ').textContent,'Other');
+});
