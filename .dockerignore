@@ -33,3 +33,7 @@ src/**
 !src/podmemory/static/icon-192.svg
 !src/podmemory/static/index.html
 !src/podmemory/static/manifest.json
+!src/podmemory/api/usage.py
+!src/podmemory/services/usage.py
+!src/podmemory/static/usage.js
+!src/podmemory/static/whisper-worker.js

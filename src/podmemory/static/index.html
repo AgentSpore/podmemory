@@ -1162,6 +1162,15 @@ nav { position: absolute; top: 21px; bottom: auto; gap: 3px; border: 0; box-shad
       <span class="btn-text" data-i18n="analyzeBtn">Analyze →</span>
       <span class="btn-loading"><span class="spinner"></span> <span data-i18n="analyzing">Extracting knowledge...</span></span>
     </button>
+    <details class="study-note" style="margin:12px 0">
+      <summary style="cursor:pointer" data-i18n="usageLabel">Usage statistics</summary>
+      <p id="usageSessionOnly" role="status" hidden data-i18n="usageSessionOnly"></p>
+      <p id="usageNotice" data-i18n="usageNotice"></p>
+      <label style="display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer">
+        <input type="checkbox" id="usageOptOut" autocomplete="off" aria-describedby="usageNotice">
+        <span data-i18n="usageOptOut"></span>
+      </label>
+    </details>
 
     </div>
     <div class="results" id="results"></div>
@@ -1243,6 +1252,7 @@ nav { position: absolute; top: 21px; bottom: auto; gap: 3px; border: 0; box-shad
   <div id="toast" role="status"></div>
 </div>
 
+<script defer src="/static/usage.js"></script>
 <script>
 // ─── i18n ───
 /** @param {string} id */
@@ -1257,6 +1267,25 @@ function errorMessage(reason) {
   return reason && typeof reason === 'object' && 'message' in reason ? String(reason.message) : String(reason);
 }
 
+/** @param {'material'|'whisper_start'|'whisper_done'|'cards'|'reveal'|'anki'|'anki_saved'} action */
+function signalAction(action) {
+  document.dispatchEvent?.(new Event('pm:' + action));
+}
+
+let generatedDeck = false;
+let revealedAnswer = false;
+/** @param {Flashcard} card */
+function completeCard(card) {
+  return typeof card?.q === 'string' && !!card.q.trim() && typeof card.a === 'string' && !!card.a.trim();
+}
+
+/** @param {Flashcard | undefined} card */
+function recordReveal(card) {
+  if (!generatedDeck || revealedAnswer || !card || !completeCard(card)) return;
+  revealedAnswer = true;
+  signalAction('reveal');
+}
+
 /** @typedef {'en'|'ru'|'zh'} Language */
 /** @type {Language[]} */
 const LANGS = ['en', 'ru', 'zh'];
@@ -1264,6 +1293,10 @@ const LANG_LABELS = { en: 'EN', ru: 'RU', zh: 'CN' };
 
 const I18N = {
   en: {
+    usageLabel: 'Usage statistics',
+    usageSessionOnly: 'Statistics disabled in this tab only. Browser storage unavailable.',
+    usageNotice: 'We count actions and return visits without collecting your content for statistics. A random code changes daily at midnight UTC. The first visit date stays in your browser.',
+    usageOptOut: 'Turn off statistics in this browser',
     removeEntry: 'Delete this item and its review history?',
     deleteEntry: 'Delete',
     analysis: 'Analysis',
@@ -1354,6 +1387,10 @@ const I18N = {
     cancel: 'Cancel',
   },
   ru: {
+    usageLabel: 'Статистика использования',
+    usageSessionOnly: 'Хранилище недоступно. Статистика отключена только в этой вкладке.',
+    usageNotice: 'Мы считаем действия и повторные визиты. Случайный код меняется каждый день в полночь по UTC. Дата первого визита остаётся в браузере. Материалы в статистику не попадают.',
+    usageOptOut: 'Отключить статистику в этом браузере',
     removeEntry: 'Удалить материал и историю повторений?',
     deleteEntry: 'Удалить',
     analysis: 'Конспект',
@@ -1444,6 +1481,10 @@ const I18N = {
     cancel: '\u041e\u0442\u043c\u0435\u043d\u0430',
   },
   zh: {
+    usageLabel: '使用统计',
+    usageSessionOnly: '存储不可用。统计仅在当前标签页中关闭。',
+    usageNotice: '我们统计操作和回访次数，统计数据不包含您的内容。随机标识码在每天 UTC 零点更新。首次访问日期仅保存在浏览器中。',
+    usageOptOut: '在此浏览器中停用统计',
     removeEntry: '删除这个条目及其复习记录？',
     deleteEntry: '删除',
     analysis: '摘要',
@@ -1955,7 +1996,7 @@ async function analyzeSelectedChapters() {
 
   currentAnalysis = merged;
   currentAnalysis.analyzed_at = new Date().toISOString();
-  renderResults(merged);
+  renderResults(merged, true);
   const partial = results.length !== cbs.length;
   toast(`${partial ? 'Incomplete' : 'Analyzed'}: ${results.length}/${cbs.length} chapters, ${merged.flashcards?.length ?? 0} flashcards`, partial ? 'error' : 'success');
 }
@@ -2064,6 +2105,7 @@ async function recognizeSpeech(audio, version) {
           note.hidden = false;
           bar.style.width = '100%';
           status.textContent = t('speechOptions') + ' · 100%';
+          signalAction('whisper_done');
           resolve({text:data.text});
         } else if (data.code === 'speechUnknown') {
           requiredNode('speechOptions').setAttribute('open','');
@@ -2072,6 +2114,7 @@ async function recognizeSpeech(audio, version) {
       };
       resetTimer();
       worker.postMessage({audio,language}, [audio.buffer]);
+      signalAction('whisper_start');
     });
   } catch (error) {
     releaseSpeech();
@@ -2136,6 +2179,7 @@ async function analyze(bookText = '') {
   const version = materialVersion;
   requiredNode('speechDetected').hidden = true;
   if (url || text) {
+    signalAction('material');
     app._bookChapters = null;
     requiredNode('chapterPicker').innerHTML = '';
     uploadedFile = null;
@@ -2151,6 +2195,7 @@ async function analyze(bookText = '') {
   }
   // If file uploaded — PDF or audio/video
   if (uploadedFile && !url && !text) {
+    if (uploadedFile.size) signalAction('material');
     setAnalyzing(true);
     try {
       const fname = uploadedFile.name.toLowerCase();
@@ -2308,7 +2353,7 @@ async function analyze(bookText = '') {
     currentAnalysis = finalData;
     currentAnalysis.url = url;
     currentAnalysis.analyzed_at = new Date().toISOString();
-    renderResults(currentAnalysis);
+    renderResults(currentAnalysis, true);
     toast(t('analysisComplete'), 'success');
     progress.style.display = 'none';
     statusEl.style.display = 'none';
@@ -2328,7 +2373,9 @@ async function analyze(bookText = '') {
 
 // ─── Render Results ───
 /** @param {Analysis} d */
-function renderResults(d) {
+function renderResults(d, generated = false) {
+  generatedDeck = false;
+  revealedAnswer = false;
   const c = requiredNode('results');
   const isYT = d.url && (d.url.includes('youtube') || d.url.includes('youtu.be'));
   const vid = isYT && d.url ? d.url.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/)?.[1] : null;
@@ -2339,7 +2386,7 @@ function renderResults(d) {
     <button class="action-btn" id="studyResult" onclick="startQuizFromResults()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2a6 6 0 00-2 11.65V16a2 2 0 004 0v-2.35A6 6 0 0010 2z"/></svg><span id="studyLabel"></span></button>
     </div><p class="study-note" id="saveHint" role="status"></p>`;
   if (d.flashcards?.length) h += `<div class="card-label"><span data-i18n="flashcardLabel">${t('flashcardLabel')}</span> · ${(d.flashcards||[]).length}</div><p class="study-note" data-i18n="quizHint">${t("quizHint")}</p><div class="flashcards-grid">
-    ${(d.flashcards||[]).map(fc=>`<button type="button" class="fc-preview" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.classList.toggle('revealed'))">
+    ${(d.flashcards||[]).map((fc,i)=>`<button type="button" class="fc-preview" aria-expanded="false" onclick="const open=this.classList.toggle('revealed'); this.setAttribute('aria-expanded', open); if(open) recordReveal(currentAnalysis?.flashcards?.[${i}])">
     <span class="fc-q">${esc(fc.q)}</span><span class="fc-a">${esc(fc.a)}</span></button>`).join('')}</div>`;
 
   h += '</div>';
@@ -2383,6 +2430,8 @@ function renderResults(d) {
   c.tabIndex = -1;
   c.focus({preventScroll:true});
   c.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+  generatedDeck = generated && !!d.flashcards?.some(completeCard);
+  if (generatedDeck) signalAction('cards');
 }
 
 /** @param {string} s */
@@ -2427,6 +2476,7 @@ function saveToLibrary() {
 
 async function exportAnki() {
   if (!currentAnalysis?.flashcards?.length) return toast('No flashcards to export', 'error');
+  const generated = generatedDeck;
   try {
     const resp = await fetch('/api/export/anki', {
       method: 'POST',
@@ -2435,10 +2485,12 @@ async function exportAnki() {
     });
     if (!resp.ok) throw new Error('Export failed');
     const blob = await resp.blob();
+    if (!blob.size) throw new Error('Empty deck');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = resp.headers.get('Content-Disposition')?.match(/filename="(.+)"/)?.[1] || 'podmemory.apkg';
     a.click();
+    signalAction(generated ? 'anki' : 'anki_saved');
     URL.revokeObjectURL(a.href);
     toast('Anki deck exported!', 'success');
   } catch (e) { toast('Anki export error: ' + errorMessage(e), 'error'); }
@@ -2670,6 +2722,7 @@ requiredNode('quizCard').onclick = () => {
   const card = requiredNode('quizCard');
   if (card.classList.contains('flipped')) return;
   card.classList.add('flipped');
+  if (generatedDeck && reviewDeck && reviewDeck === currentAnalysis?.id && quizSession) recordReveal(quizSession.cards[quizSession.index]);
   const label = requiredNode('quizCardLabel');
   label.dataset.i18n = 'answer';
   label.textContent = t(label.dataset.i18n);
