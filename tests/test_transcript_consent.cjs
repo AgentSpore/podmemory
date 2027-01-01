@@ -54,7 +54,7 @@ function bookSetup() {
   ctx.publicModel = 'apiaifree:free-ai';
   const picker = {innerHTML: '', style: {}, querySelectorAll: () => ctx.boxes};
   const nodes = {chapterPicker:picker, fileStatus:ctx.fileStatus, modelSelect:{value:'vireonix:auto'},
-    transcriptInput:{value:''}, urlInput:{value:''}, whisperProgress:{style:{}}};
+    pasteInput:{value:'old text'}, transcriptInput:{value:''}, urlInput:{value:''}, whisperProgress:{style:{}}};
   ctx.document.getElementById = id => nodes[id];
   ctx.document.querySelector = () => null;
   ctx.document.querySelectorAll = () => { throw new Error('Unscoped chapter selection'); };
@@ -77,8 +77,9 @@ function bookSetup() {
 }
 
 test('only current book selections are submitted after replacing a file', async () => {
-  const {ctx,picker} = bookSetup();
+  const {ctx,picker,nodes} = bookSetup();
   ctx.open('A');
+  assert.equal(nodes.pasteInput.value,'');
   ctx.open('B');
   ctx.showChapterPicker(ctx.window._bookChapters);
   assert.equal((picker.innerHTML.match(/chapter-cb/g)||[]).length,2);
@@ -149,4 +150,17 @@ test('partial chapter results never announce complete success', async () => {
   assert.ok(ctx.rendered);
   assert.match(notices.at(-1)[0], /Incomplete: 1\/2/);
   assert.equal(notices.at(-1)[1], 'error');
+});
+
+test('pasting new material releases the previous file and chapter selection',()=>{
+  const {ctx,picker}=bookSetup();
+  ctx.open('A');
+  ctx.fileInput={value:'A'};
+  ctx.fileTranscript={text:'old'};
+  ctx.clearFileSource();
+  assert.equal(ctx.uploadedFile,null);
+  assert.equal(ctx.fileTranscript,null);
+  assert.equal(ctx.window._bookChapters,null);
+  assert.equal(picker.innerHTML,'');
+  assert.equal(ctx.fileInput.value,'');
 });
