@@ -1,12 +1,14 @@
 import logging
 import re
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse, Response
+from starlette.middleware.base import RequestResponseEndpoint
 from pathlib import Path
 
 from .api.analyze import router as analyze_router
+from .api.search import router as search_router
 from .api.usage import router as usage_router
 from .services import readiness
 
@@ -32,9 +34,17 @@ static_dir = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
 
-@app.get("/")
-async def index():
-    return FileResponse(static_dir / "index.html")
+app.include_router(search_router)
+
+
+@app.middleware("http")
+async def index_public_only(
+    request: Request, call_next: RequestResponseEndpoint
+) -> Response:
+    response = await call_next(request)
+    if request.url.path not in {"/", "/robots.txt", "/sitemap.xml"}:
+        response.headers["X-Robots-Tag"] = "noindex"
+    return response
 
 
 @app.get("/health")
