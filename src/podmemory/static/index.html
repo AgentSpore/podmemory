@@ -2036,7 +2036,7 @@ async function recognizeSpeech(audio, version) {
   const cancel = requiredNode('stopSpeech');
   const bar = requiredNode('whisperBar');
   clearTimeout(idleSpeechTimer);
-  const worker = speechWorker ??= new Worker('/static/whisper-worker.js?v=1');
+  const worker = speechWorker ??= new Worker('/static/whisper-worker.js?v=2');
   cancel.hidden = false;
   status.textContent = t('speechLoading');
   bar.style.width = '0%';

@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../src/podmemory/static/whisper-worker.js'), 'utf8');
 const rate = 16000;
 
-function worker(transcribe, tokens = []) {
+function worker(transcribe, tokens = [], schedule = setTimeout) {
   const events = [], windows = [];
   let loads = 0;
   const asr = Object.assign(transcribe, {
@@ -20,7 +20,7 @@ function worker(transcribe, tokens = []) {
       async generate() { return {tolist: () => [[1n, tokens.shift()]]}; },
     },
   });
-  const ctx = vm.createContext({Float32Array, postMessage: value => events.push(structuredClone(value))});
+  const ctx = vm.createContext({Float32Array, setTimeout:schedule, postMessage: value => events.push(structuredClone(value))});
   vm.runInContext(source, ctx);
   ctx.loadWhisper = async () => { loads++; return asr; };
   return {events, windows, loads: () => loads, send: (audio, language = '') => ctx.onmessage({data: {audio, language}})};
@@ -104,4 +104,19 @@ test('exact boundary and silent result do not fabricate a transcript', async () 
     {type:'progress', seconds:28, total:28},
     {type:'error', code:'speechUnknown'},
   ]);
+});
+
+test('yield between windows before allocating another decoder pass', async () => {
+  const calls = [];
+  const w = worker(async () => {
+    calls.push('decode');
+    return {text:'ok'};
+  }, [], (resume, delay) => {
+    assert.ok(delay > 0);
+    calls.push('yield');
+    setImmediate(resume);
+  });
+  await w.send(new Float32Array(40 * rate), 'en');
+  assert.deepEqual(calls, ['decode','yield','decode']);
+  assert.equal(w.events.at(-1).type,'done');
 });

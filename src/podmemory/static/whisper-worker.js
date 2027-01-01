@@ -93,6 +93,7 @@ async function transcribe(asr, audio, language) {
     if (result.text.trim()) words.push(result.text.trim());
     start = end;
     postMessage({type:'progress', seconds:end / RATE, total:audio.length / RATE});
+    if (start < audio.length) await new Promise(resolve => setTimeout(resolve, 150));
   }
   return words.join(' ');
 }

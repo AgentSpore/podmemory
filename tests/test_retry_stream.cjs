@@ -49,7 +49,7 @@ async function run({ language="", token=13, pasted="", link="https://example.inv
     Worker: class {
       postMessage(data) {
         const scope = vm.createContext({
-          Float32Array, pipeline:ctx.pipeline,
+          Float32Array, setTimeout, pipeline:ctx.pipeline,
           postMessage: message => this.onmessage?.({data:message}),
         });
         vm.runInContext(workerSource + '\nloadWhisper = async () => pipeline;',scope);
