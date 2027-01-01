@@ -1577,8 +1577,8 @@ const I18N = {
 };
 
 const requestedLang = typeof URLSearchParams === 'function' && typeof location !== 'undefined'
-  ? new URLSearchParams(location.search).get('lang') : null;
-const storedLang = requestedLang || localStorage.getItem('pm_lang') || navigator.language.split('-')[0];
+  ? new URLSearchParams(location.search).getAll('lang').at(-1) : null;
+const storedLang = requestedLang ?? (localStorage.getItem('pm_lang') || navigator.language.split('-')[0]);
 /** @type {Language} */
 let currentLang = storedLang === 'zh' || storedLang === 'ru' ? storedLang : 'en';
 
@@ -1593,6 +1593,8 @@ function t(key) {
   return Object.prototype.hasOwnProperty.call(fallback, key) ? fallback[key] : key;
 }
 
+const languageMetadata = {"en": ["https://podmemory.agentspore.com/", "Video summaries and flashcards for Anki | PodMemory", "Turn a video, article or book into a short summary and flashcards you can review."], "ru": ["https://podmemory.agentspore.com/?lang=ru", "Конспекты видео и карточки для Anki | PodMemory", "Добавьте видео, статью или книгу. Получите краткий конспект и карточки для повторения."], "zh": ["https://podmemory.agentspore.com/?lang=zh", "视频摘要和 Anki 学习卡片 | PodMemory", "将视频、文章或书籍变成摘要和复习卡片。"]};
+
 function applyLang() {
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const key = el.getAttribute('data-i18n');
@@ -1606,11 +1608,21 @@ function applyLang() {
   });
   requiredNode('langToggle').textContent = LANG_LABELS[currentLang];
   document.documentElement.lang = currentLang;
+  const [url, title, description] = languageMetadata[currentLang];
+  document.title = title;
+  document.querySelector('link[rel="canonical"]')?.setAttribute('href', url);
+  document.querySelector('meta[name="description"]')?.setAttribute('content', description);
+  document.querySelector('meta[property="og:url"]')?.setAttribute('content', url);
+  document.querySelector('meta[property="og:title"]')?.setAttribute('content', title);
+  document.querySelector('meta[property="og:description"]')?.setAttribute('content', description);
 }
 
 requiredNode('langToggle').onclick = () => {
   const idx = LANGS.indexOf(currentLang);
   currentLang = LANGS[(idx + 1) % LANGS.length];
+  const url = new URL(location.href);
+  url.searchParams.set('lang', currentLang);
+  history.replaceState(history.state, '', url);
   localStorage.setItem('pm_lang', currentLang);
   applyLang();
   updateReviewHints();
