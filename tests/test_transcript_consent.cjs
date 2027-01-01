@@ -54,7 +54,7 @@ function bookSetup() {
   ctx.publicModel = 'apiaifree:free-ai';
   const picker = {innerHTML: '', style: {}, querySelectorAll: () => ctx.boxes};
   const nodes = {chapterPicker:picker, fileStatus:ctx.fileStatus, modelSelect:{value:'vireonix:auto'},
-    pasteInput:{value:'old text'}, transcriptInput:{value:''}, urlInput:{value:''}, whisperProgress:{style:{}}};
+    speechLanguage:{value:''}, pasteInput:{value:'old text'}, transcriptInput:{value:''}, urlInput:{value:''}, whisperProgress:{style:{}}};
   ctx.document.getElementById = id => nodes[id];
   ctx.document.querySelector = () => null;
   ctx.document.querySelectorAll = () => { throw new Error('Unscoped chapter selection'); };
@@ -163,4 +163,20 @@ test('pasting new material releases the previous file and chapter selection',()=
   assert.equal(ctx.window._bookChapters,null);
   assert.equal(picker.innerHTML,'');
   assert.equal(ctx.fileInput.value,'');
+});
+
+test('manual browser language stays with the recording and resets on replacement',()=>{
+  const {ctx,nodes}=bookSetup();
+  nodes.speechLanguage={value:'ru'};
+  ctx.uploadedFile=null;
+  const a={name:'A.wav',size:10};
+  ctx.selectFile(a);
+  assert.equal(nodes.speechLanguage.value,'ru');
+  ctx.selectFile({name:'B.wav',size:10});
+  assert.equal(nodes.speechLanguage.value,'');
+  nodes.speechLanguage.value='en';
+  ctx.uploadedFile=null;
+  nodes.urlInput.value='https://example.invalid/audio';
+  ctx.selectFile(a);
+  assert.equal(nodes.speechLanguage.value,'');
 });

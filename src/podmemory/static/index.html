@@ -1112,6 +1112,7 @@ nav { position: absolute; top: 21px; bottom: auto; gap: 3px; border: 0; box-shad
 
     <div id="reviewBlock" style="display:none;margin-top:12px">
       <label for="reviewText" class="field-label" data-i18n="reviewLabel">Review transcript (edit if needed)</label>
+      <p id="speechDetected" role="status" class="study-note" hidden></p>
       <textarea id="reviewText" rows="6" style="width:100%;padding:12px 14px;background:var(--surface);border:var(--border-w) solid var(--border);color:var(--text);font-family:var(--font-body);font-size:0.82rem;outline:none;resize:vertical;box-shadow:var(--shadow-sm);margin-bottom:8px"></textarea>
       <div style="display:flex;gap:8px">
         <button class="action-btn primary" id="confirmTranscript" style="flex:1" data-i18n="confirmAnalyze">Confirm & Analyze →</button>
@@ -1144,6 +1145,17 @@ nav { position: absolute; top: 21px; bottom: auto; gap: 3px; border: 0; box-shad
     </div>
 
     <p data-i18n="audioNotice" style="font-size:0.8rem;line-height:1.45;color:var(--text2);margin:10px 0"></p>
+    <details id="speechOptions" style="margin:12px 0">
+      <summary style="cursor:pointer" data-i18n="speechOptions">Browser transcription</summary>
+      <label class="field-label" for="speechLanguage" data-i18n="speechLanguage">Recording language</label>
+      <select class="model-select" id="speechLanguage" autocomplete="off">
+        <option value="" data-i18n="speechAuto">Detect automatically</option>
+        <option value="ru">Русский</option>
+        <option value="en">English</option>
+        <option value="zh">中文</option>
+      </select>
+      <p class="study-note" data-i18n="speechHelp"></p>
+    </details>
     <button class="analyze-btn" id="analyzeBtn">
       <span class="btn-text" data-i18n="analyzeBtn">Analyze →</span>
       <span class="btn-loading"><span class="spinner"></span> <span data-i18n="analyzing">Extracting knowledge...</span></span>
@@ -1279,6 +1291,12 @@ const I18N = {
     confirmSharing: 'Confirm sharing with Vireonix first.',
     materialChanged: 'Input or provider changed. Review your selection and start again.',
     audioNotice: 'Uploaded audio and video may go to Groq for transcription. Without captions, Groq may transcribe up to 15 minutes of linked audio. Browser fallback downloads Whisper. The selected provider receives the transcript.',
+    speechOptions: 'Browser transcription',
+    speechLanguage: 'Recording language',
+    speechAuto: 'Detect automatically',
+    speechHelp: 'Only used when Whisper runs in this browser. If the language is wrong, cancel the preview, choose the language here and retry.',
+    speechUnknown: 'Could not detect speech. Choose the recording language under Browser transcription and retry.',
+    speechDetecting: 'Checking the recording language…',
     invalidMaterial: 'Check the link or file and confirm sharing again.',
     materialTooLarge: 'Choose a smaller file or analyze one chapter at a time.',
     analysisBusy: 'Too many requests. Wait a minute before trying again.',
@@ -1360,6 +1378,12 @@ const I18N = {
     confirmSharing: 'Подтвердите отправку в Vireonix.',
     materialChanged: 'Изменился материал или провайдер. Проверьте выбор и запустите анализ снова.',
     audioNotice: 'Загруженное аудио или видео может быть отправлено в Groq для расшифровки. Если субтитров нет, Groq может распознать до 15 минут аудио по ссылке. Для распознавания в браузере загрузится Whisper. Текст получит выбранный провайдер.',
+    speechOptions: 'Распознавание в браузере',
+    speechLanguage: 'Язык записи',
+    speechAuto: 'Определить автоматически',
+    speechHelp: 'Только для Whisper в браузере. Если язык определился неверно, отмените просмотр, выберите язык здесь и повторите анализ.',
+    speechUnknown: 'Не удалось определить язык. Выберите язык записи в разделе «Распознавание в браузере» и повторите анализ.',
+    speechDetecting: 'Определяем язык записи…',
     invalidMaterial: 'Проверьте ссылку или файл и снова подтвердите отправку.',
     materialTooLarge: 'Выберите файл поменьше или разбирайте книгу по главам.',
     analysisBusy: 'Слишком много запросов. Повторите попытку через минуту.',
@@ -1441,6 +1465,12 @@ const I18N = {
     confirmSharing: '请先确认发送至 Vireonix。',
     materialChanged: '材料或服务商已更改。请确认后重新开始。',
     audioNotice: '上传的音视频可能发送至 Groq 进行转录。没有字幕时，Groq 可能会转录链接音频的前 15 分钟。浏览器转录需下载 Whisper。所选服务商将收到转录文本。',
+    speechOptions: '浏览器语音识别',
+    speechLanguage: '录音语言',
+    speechAuto: '自动检测',
+    speechHelp: '仅用于浏览器中的 Whisper。若语言有误，请取消预览，在此选择语言后重试。',
+    speechUnknown: '无法识别语言。请在浏览器语音识别中选择录音语言后重试。',
+    speechDetecting: '正在检测录音语言…',
     invalidMaterial: '请检查链接或文件，然后重新确认发送。',
     materialTooLarge: '请选择较小的文件或逐章分析。',
     analysisBusy: '请求过多，请稍等一分钟后重试。',
@@ -1625,6 +1655,7 @@ document.addEventListener('input', event => {
   const input = event.target;
   if (!(input instanceof Element) || !input.matches('#urlInput, #pasteInput, .chapter-cb')) return;
   resetSharing();
+  if (input.matches('#urlInput, #pasteInput')) resetSpeechLanguage();
   if (input instanceof HTMLTextAreaElement && input.id === 'pasteInput' && input.value.trim()) clearFileSource();
 });
 
@@ -1686,6 +1717,12 @@ let uploadedFile = null;
 /** @type {{file:File,text:string} | null} */
 let fileTranscript = null;
 
+requiredNode('speechLanguage').onchange = () => {
+  fileTranscript = null;
+  resetSharing();
+  if (requiredNode('reviewBlock').style.display !== 'none') requiredNode('cancelTranscript').click();
+};
+
 const dropZone = requiredNode('dropZone');
 const fileInput = requiredNode('fileInput');
 if (!(fileInput instanceof HTMLInputElement)) throw new Error('Missing file input');
@@ -1705,7 +1742,11 @@ fileInput.onchange = () => {
 };
 
 /**
- * @typedef {(samples: Float32Array, options: {chunk_length_s: number, stride_length_s: number, return_timestamps?: boolean}) => Promise<{text: string}>} Transcriber
+ * @typedef {{generation_config:{decoder_start_token_id:number,lang_to_id:Record<string,number>},
+ *   generate:(opts:{inputs:unknown,decoder_input_ids:number[],max_new_tokens:number})=>Promise<{tolist:()=>bigint[][]}>}} SpeechModel
+ * @typedef {((samples: Float32Array, options: {chunk_length_s:number, stride_length_s:number,
+ *   return_timestamps:boolean, language:string, task:'transcribe'}) => Promise<{text:string}>) &
+ *   {processor:(samples:Float32Array)=>Promise<{input_features:unknown}>,model:SpeechModel}} Transcriber
  * @typedef {typeof window & {
  *   _bookChapters?: {title: string, text: string}[] | null,
  *   _bookTitle?: string, _bookAuthor?: string,
@@ -1720,6 +1761,7 @@ function selectFile(file) {
   app._bookChapters = null;
   requiredNode('chapterPicker').innerHTML = '';
   const input = requiredNode('urlInput');
+  if (uploadedFile || ('value' in input && input.value)) resetSpeechLanguage();
   if (input && 'value' in input) input.value = '';
   const pasted = requiredNode('pasteInput');
   if ('value' in pasted) pasted.value = '';
@@ -1728,6 +1770,13 @@ function selectFile(file) {
   fileStatus.style.display = '';
   fileStatusText.textContent = file.name + ' (' + (file.size / (1024*1024)).toFixed(1) + 'MB) — ready to transcribe';
   requiredNode('whisperProgress').style.display = 'none';
+}
+
+function resetSpeechLanguage() {
+  const language = requiredNode('speechLanguage');
+  if ('value' in language) language.value = '';
+  const review = document.getElementById('reviewBlock');
+  if (review?.style.display === '') requiredNode('cancelTranscript').click();
 }
 
 function clearFileSource() {
@@ -1796,11 +1845,7 @@ async function transcribeFile() {
     bar.style.width = '40%';
     statusTxt.textContent = 'Transcribing in browser (' + Math.round(audioBuf.duration) + 's)... may take 3-5 min';
 
-    const result = await transcribe(audioData, {
-      chunk_length_s: 30,
-      stride_length_s: 5,
-      return_timestamps: false,
-    });
+    const result = await recognizeSpeech(transcribe, audioData, version);
 
     bar.style.width = '100%';
     statusTxt.textContent = 'Transcription complete (browser)';
@@ -1972,6 +2017,45 @@ async function readRetryStream(reader, onEvent) {
   return null;
 }
 
+// Transformers.js 3.4.1 otherwise supplies English before Whisper can predict a language.
+/** @param {Transcriber} asr @param {Float32Array} audio */
+async function detectSpeechLanguage(asr, audio) {
+  const config = asr.model.generation_config;
+  const features = await asr.processor(audio.subarray(0, 30 * 16000));
+  const result = await asr.model.generate({
+    inputs: features.input_features,
+    decoder_input_ids: [config.decoder_start_token_id],
+    max_new_tokens: 1,
+  });
+  const token = Number(result.tolist()[0]?.[1]);
+  const match = Object.entries(config.lang_to_id).find(([,id]) => id === token);
+  if (!match) {
+    requiredNode('speechOptions').setAttribute('open','');
+    throw new Error(t('speechUnknown'));
+  }
+  return match[0].slice(2, -2);
+}
+
+/** @param {Transcriber} asr @param {Float32Array} audio @param {number} version */
+async function recognizeSpeech(asr, audio, version) {
+  if (version !== materialVersion) throw new Error(t('materialChanged'));
+  const select = requiredNode('speechLanguage');
+  const manual = 'value' in select ? String(select.value) : '';
+  const status = requiredNode('whisperStatusText');
+  if (!manual) status.textContent = t('speechDetecting');
+  const language = manual || await detectSpeechLanguage(asr, audio);
+  if (version !== materialVersion) throw new Error(t('materialChanged'));
+  status.textContent = t('speechOptions') + ' · ' + language.toUpperCase();
+  const result = await asr(audio, {
+    language, task:'transcribe', chunk_length_s:30, stride_length_s:5, return_timestamps:false,
+  });
+  if (version !== materialVersion) throw new Error(t('materialChanged'));
+  const note = requiredNode('speechDetected');
+  note.textContent = t('speechLanguage') + ' · ' + language.toUpperCase();
+  note.hidden = false;
+  return result;
+}
+
 /** @param {'base'|'small'} size */
 async function loadWhisper(size) {
   /** @type {PodWindow} */ const app = window;
@@ -2032,6 +2116,7 @@ async function analyze(bookText = '') {
   if (!consent) return;
   requiredNode('toast').className = '';
   const version = materialVersion;
+  requiredNode('speechDetected').hidden = true;
   if (url || text) {
     app._bookChapters = null;
     requiredNode('chapterPicker').innerHTML = '';
@@ -2179,7 +2264,7 @@ async function analyze(bookText = '') {
           const audioBuf = await decodeSpeech(arrayBuf);
           const audioData = audioBuf.getChannelData(0);
 
-          const whisperResult = await transcribe(audioData, { chunk_length_s: 30, stride_length_s: 5 });
+          const whisperResult = await recognizeSpeech(transcribe, audioData, version);
           bar.style.width = '80%';
           wsTxt.textContent = 'Browser transcription complete. Analyzing...';
 
