@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#faf8f1">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="PodMemory — Extract knowledge from any video. AI analysis, flashcards, spaced repetition.">
-<title>PodMemory</title>
+<meta name="description" content="Turn a video, article or book into a short summary and flashcards you can review.">
+<title>Video summaries and flashcards for Anki | PodMemory</title>
 <link rel="manifest" href="/static/manifest.json">
 <style>
 /* ═══════════════════════════════════════════════════════
@@ -1047,7 +1047,7 @@ nav { position: absolute; top: 21px; bottom: auto; gap: 3px; border: 0; box-shad
   <section id="screenAnalyze" class="screen active">
     <div class="intro">
     <span class="hero-tag" data-i18n="heroTag">PodMemory Studio</span>
-    <h1 class="hero-title" data-i18n="heroTitle">From media<br>to <mark>memory.</mark></h1>
+    <h1 class="hero-title" data-i18n="heroTitle">Video to<br><mark>flashcards.</mark></h1>
     <p class="hero-sub" data-i18n="heroSub">Turn a video, article or book into a short summary and flashcards you can review.</p>
 
     <svg class="mixtape" viewBox="0 0 420 224" fill="none" stroke="#22201d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
@@ -1178,7 +1178,7 @@ nav { position: absolute; top: 21px; bottom: auto; gap: 3px; border: 0; box-shad
 
   <!-- ════ LIBRARY ════ -->
   <section id="screenLibrary" class="screen">
-    <h1 class="library-title" id="libraryHeading" data-i18n="library">Library</h1>
+    <h2 class="library-title" id="libraryHeading" data-i18n="library">Library</h2>
     <div class="search-wrap">
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="9" r="5"/><path d="M13 13l4 4"/></svg>
       <input type="text" class="library-search" id="librarySearch" aria-labelledby="libraryHeading" data-i18n-placeholder="searchPlaceholder" placeholder="Search by title or tags...">
@@ -1309,7 +1309,7 @@ const I18N = {
     question: 'Question',
     answer: 'Answer',
     heroTag: 'PodMemory Studio',
-    heroTitle: 'From media<br>to <mark>memory.</mark>',
+    heroTitle: 'Video to<br><mark>flashcards.</mark>',
     heroSub: 'Turn a video, article or book into a short summary and flashcards you can review.',
     urlLabel: 'Paste a link',
     urlPlaceholder: 'YouTube, VK, Habr, Wikipedia…',
@@ -1497,7 +1497,7 @@ const I18N = {
     question: '问题',
     answer: '答案',
     heroTag: 'PodMemory 学习室',
-    heroTitle: '让内容<br>变成<mark>记忆。</mark>',
+    heroTitle: '视频转为<br><mark>学习卡片。</mark>',
     heroSub: '将视频、文章或书籍变成摘要和复习卡片。',
     urlLabel: '粘贴链接',
     urlPlaceholder: 'YouTube、VK、维基百科…',
@@ -1576,7 +1576,9 @@ const I18N = {
   }
 };
 
-const storedLang = localStorage.getItem('pm_lang') || navigator.language.split('-')[0];
+const requestedLang = typeof URLSearchParams === 'function' && typeof location !== 'undefined'
+  ? new URLSearchParams(location.search).get('lang') : null;
+const storedLang = requestedLang || localStorage.getItem('pm_lang') || navigator.language.split('-')[0];
 /** @type {Language} */
 let currentLang = storedLang === 'zh' || storedLang === 'ru' ? storedLang : 'en';
 

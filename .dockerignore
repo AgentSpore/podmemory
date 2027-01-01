@@ -37,3 +37,4 @@ src/**
 !src/podmemory/services/usage.py
 !src/podmemory/static/usage.js
 !src/podmemory/static/whisper-worker.js
+!src/podmemory/api/search.py
