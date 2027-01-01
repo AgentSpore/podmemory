@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="yandex-verification" content="43990bc000d5a737">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#faf8f1">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1577,10 +1578,10 @@ const I18N = {
 };
 
 const requestedLang = typeof URLSearchParams === 'function' && typeof location !== 'undefined'
-  ? new URLSearchParams(location.search).getAll('lang').at(-1) : null;
-const storedLang = requestedLang ?? (localStorage.getItem('pm_lang') || navigator.language.split('-')[0]);
+  ? new URLSearchParams(location.search).getAll('lang').at(-1)
+  : localStorage.getItem('pm_lang');
 /** @type {Language} */
-let currentLang = storedLang === 'zh' || storedLang === 'ru' ? storedLang : 'en';
+let currentLang = requestedLang === 'zh' || requestedLang === 'ru' ? requestedLang : 'en';
 
 /** @param {string | null} key */
 function t(key) {

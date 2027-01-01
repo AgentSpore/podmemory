@@ -103,3 +103,24 @@ test('language uses the final parameter and persists manual selection across rel
   loadPage();
   assert.equal(button.textContent, 'EN');
 });
+
+test('the public root keeps English metadata across browser and saved preferences', () => {
+  const root = 'https://podmemory.agentspore.com/';
+  for (const language of ['ru-RU', 'zh-CN', 'en-US']) {
+    let canonical = root;
+    const document = {
+      documentElement: {lang: 'en'},
+      querySelectorAll: () => [],
+      querySelector: selector => selector === 'link[rel="canonical"]'
+        ? {setAttribute(_, value) { canonical = value; }} : null
+    };
+    const context = {
+      URLSearchParams, location: new URL(root + '?src=test'), document,
+      requiredNode: () => ({}), navigator: {language},
+      localStorage: {getItem: () => language === 'en-US' ? 'ru' : null}
+    };
+    vm.runInNewContext(section('const LANGS =', '// ─── State'), context);
+    assert.equal(document.documentElement.lang, 'en');
+    assert.equal(canonical, root);
+  }
+});
