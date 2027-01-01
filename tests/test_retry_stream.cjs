@@ -36,7 +36,7 @@ function streamResponse(body, chunk = 7) {
 
 // Runs analyze() in a sandbox: the first stream asks for the browser fallback,
 // the transcription step is stubbed, and `retry` is the synthetic retry stream.
-async function run({ pasted="", link="https://example.invalid/episode", retry, first, change, repeat, status, model="groq:auto" } = {}) {
+async function run({ language="", token=13, pasted="", link="https://example.invalid/episode", retry, first, change, repeat, status, model="groq:auto" } = {}) {
   const toasts = [];
   const rendered = [];
   const el = () => ({ disabled: false, style: {}, classList: { add() {}, remove() {} }, textContent: '', innerHTML: '', value: '' });
@@ -44,7 +44,19 @@ async function run({ pasted="", link="https://example.invalid/episode", retry, f
   const ctx = vm.createContext({
     TextDecoder, TextEncoder, JSON, Math, Error, Date, setTimeout: () => 0,
     document: { getElementById: id => (nodes[id] ||= el()), querySelector: () => null },
-    window: { _whisperPipeline: async () => ({ text: 'synthetic transcript' }) },
+    window: { _whisperPipeline: Object.assign(async (_, options) => {
+      ctx.speechOptions = options;
+      return {text:'synthetic transcript'};
+    }, {
+      processor: async samples => ({input_features:samples}),
+      model: {
+        generation_config:{decoder_start_token_id:11,lang_to_id:{'<|en|>':12,'<|ru|>':13,'<|zh|>':14}},
+        generate: async options => {
+          ctx.detection=options;
+          return {tolist:()=>[[11n,BigInt(token)]]};
+        },
+      },
+    }) },
     AudioContext: class {
       decodeAudioData() { return { getChannelData: () => new Float32Array(1) }; }
       close() {}
@@ -72,6 +84,8 @@ async function run({ pasted="", link="https://example.invalid/episode", retry, f
   nodes.urlInput = { ...el(), value: link };
   nodes.pastePanel = {setAttribute(name,value) { this[name] = value; }};
   nodes.pasteInput = { ...el(), value: pasted };
+  nodes.speechOptions = {setAttribute(name,value) { this[name] = value; }};
+  nodes.speechLanguage = { ...el(), value:language };
   nodes.modelSelect = { ...el(), value: model };
   vm.runInContext(source, ctx);
   const pending = ctx.analyze();
@@ -219,4 +233,27 @@ test('pasted text is explicit and never silently mixed with a link', async () =>
   assert.equal(ctx.payload.text,'Example');
   assert.equal(ctx.payload.url,'');
   assert.equal(rendered.length,1);
+});
+
+for (const [token,expected] of [[12,'en'],[13,'ru'],[14,'zh']]) {
+  test('browser fallback transcribes in detected language '+expected, async ()=>{
+    const {ctx}=await run({first:fallback,token,retry:sse([{stage:'done',data:{title:'ok'}}])});
+    assert.equal(ctx.detection.max_new_tokens,1);
+    assert.deepEqual([...ctx.detection.decoder_input_ids],[11]);
+    assert.equal(ctx.speechOptions.language,expected);
+    assert.equal(ctx.speechOptions.task,'transcribe');
+    assert.equal(ctx.reviews,1);
+  });
+}
+test('explicit language skips detection',async()=>{
+  const {ctx}=await run({first:fallback,language:'ru',token:12,retry:sse([{stage:'done',data:{title:'ok'}}])});
+  assert.equal(ctx.detection,undefined);
+  assert.equal(ctx.speechOptions.language,'ru');
+});
+test('unknown language never defaults silently to English',async()=>{
+  const {ctx,toasts}=await run({first:fallback,token:99});
+  assert.equal(ctx.calls,1);
+  assert.equal(ctx.speechOptions,undefined);
+  assert.equal(ctx.document.getElementById('speechOptions').open,'');
+  assert.deepEqual(toasts,[['error','speechUnknown']]);
 });
