@@ -80,3 +80,26 @@ test('browser Whisper emits completion only for a usable transcript', async () =
   await ctx.recognizeSpeech(audio, 0);
   assert.deepEqual(events, ['pm:whisper_start','pm:whisper_start','pm:whisper_done']);
 });
+
+test('language uses the final parameter and persists manual selection across reload', () => {
+  const button = {};
+  const location = new URL('https://podmemory.agentspore.com/?lang=ru&src=test&lang=zh#pm-test');
+  const storage = new Map();
+  const context = {
+    URL, URLSearchParams, location,
+    history: {state: null, replaceState(_, __, url) { location.href = url.href; }},
+    document: {documentElement: {}, querySelectorAll: () => [], querySelector: () => null},
+    requiredNode: () => button, updateReviewHints() {},
+    localStorage: {getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v)},
+    navigator: {language: 'ru'}
+  };
+  const loadPage = () => vm.runInNewContext(section('const LANGS =', '// ─── State'), {...context});
+  loadPage();
+  assert.equal(button.textContent, 'CN');
+  button.onclick();
+  assert.deepEqual(location.searchParams.getAll('lang'), ['en']);
+  assert.equal(location.searchParams.get('src'), 'test');
+  assert.equal(location.hash, '#pm-test');
+  loadPage();
+  assert.equal(button.textContent, 'EN');
+});
