@@ -12,3 +12,10 @@ def test_runtime_modules_in_build_context():
         for file in (root / "src/podmemory").rglob("*.py")
     }
     assert not modules - included
+
+
+def test_runtime_scripts_in_build_context():
+    root = Path(__file__).resolve().parents[1]
+    rules = (root / ".dockerignore").read_text().splitlines()
+    for name in ("whisper-worker.js", "usage.js"):
+        assert f"!src/podmemory/static/{name}" in rules

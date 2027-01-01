@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pathlib import Path
 
 from .api.analyze import router as analyze_router
+from .api.usage import router as usage_router
 from .services import readiness
 
 
@@ -25,6 +26,7 @@ logging.getLogger("uvicorn.access").addFilter(_MaskVideoId())
 
 app = FastAPI(title="PodMemory", version="0.1.0")
 app.include_router(analyze_router)
+app.include_router(usage_router)
 
 static_dir = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=static_dir), name="static")
