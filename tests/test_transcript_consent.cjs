@@ -151,3 +151,16 @@ test('partial chapter results never announce complete success', async () => {
   assert.match(notices.at(-1)[0], /Incomplete: 1\/2/);
   assert.equal(notices.at(-1)[1], 'error');
 });
+
+test('pasting new material releases the previous file and chapter selection',()=>{
+  const {ctx,picker}=bookSetup();
+  ctx.open('A');
+  ctx.fileInput={value:'A'};
+  ctx.fileTranscript={text:'old'};
+  ctx.clearFileSource();
+  assert.equal(ctx.uploadedFile,null);
+  assert.equal(ctx.fileTranscript,null);
+  assert.equal(ctx.window._bookChapters,null);
+  assert.equal(picker.innerHTML,'');
+  assert.equal(ctx.fileInput.value,'');
+});

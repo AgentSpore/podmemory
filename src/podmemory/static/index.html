@@ -1622,7 +1622,10 @@ function resetSharing() {
 modelPicker.addEventListener('change', resetSharing);
 window.addEventListener('pageshow', resetSharing);
 document.addEventListener('input', event => {
-  if (event.target instanceof Element && event.target.matches('#urlInput, #pasteInput, .chapter-cb')) resetSharing();
+  const input = event.target;
+  if (!(input instanceof Element) || !input.matches('#urlInput, #pasteInput, .chapter-cb')) return;
+  resetSharing();
+  if (input instanceof HTMLTextAreaElement && input.id === 'pasteInput' && input.value.trim()) clearFileSource();
 });
 
 /** @param {string} model */
@@ -1725,6 +1728,17 @@ function selectFile(file) {
   fileStatus.style.display = '';
   fileStatusText.textContent = file.name + ' (' + (file.size / (1024*1024)).toFixed(1) + 'MB) — ready to transcribe';
   requiredNode('whisperProgress').style.display = 'none';
+}
+
+function clearFileSource() {
+  /** @type {PodWindow} */ const app = window;
+  app._bookChapters = null;
+  uploadedFile = null;
+  fileTranscript = null;
+  if ('value' in fileInput) fileInput.value = '';
+  requiredNode('chapterPicker').innerHTML = '';
+  fileStatus.style.display = 'none';
+  fileStatusText.textContent = '';
 }
 
 async function transcribeFile() {
@@ -2465,7 +2479,15 @@ requiredNode('importFile').onchange = e => {
         if (data.library) localStorage.setItem('pm_library', JSON.stringify(library));
         return toast(t('storageError'), 'error');
       }
-      if (data.library) library = data.library;
+      if (data.library) {
+        library = data.library;
+        if (currentAnalysis?.id) {
+          currentAnalysis = null;
+          const results = requiredNode('results');
+          results.replaceChildren();
+          results.classList.remove('visible');
+        }
+      }
       if (data.srData) srData = data.srData;
       renderLibrary(); updateQuizBadge();
       toast(`Imported ${library.length} analyses`, 'success');
