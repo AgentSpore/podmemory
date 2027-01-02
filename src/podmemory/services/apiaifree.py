@@ -13,12 +13,25 @@ _ENDPOINT = "https://api.apiaifree.com/v1/chat/completions"
 budget = vireonix.Budget(min_interval=1)
 
 
+_SUMMARY_KEYS = frozenset({"tldr", "tl;dr", "tl dr", "tl_dr", "tl-dr"})
+
+
+def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Never silently overwrite a duplicate JSON key."""
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("Duplicate response field")
+    return result
+
+
 def _public_summary(content: str) -> str:
-    """Accept the observed spelling only when the canonical key is absent."""
-    data = json.loads(content)
-    if isinstance(data, dict) and "tl;dr" in data and "tldr" not in data:
-        data["tldr"] = data.pop("tl;dr")
-        content = json.dumps(data, ensure_ascii=False)
+    """Normalize only an unambiguous top-level summary key."""
+    data = json.loads(content, object_pairs_hook=_unique_fields)
+    if isinstance(data, dict):
+        names = [name for name in data if name.lower() in _SUMMARY_KEYS]
+        if len(names) == 1 and names[0] != "tldr":
+            data["tldr"] = data.pop(names[0])
+            content = json.dumps(data, ensure_ascii=False)
     return validate_summary(content)
 
 
