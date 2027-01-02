@@ -170,3 +170,45 @@ def test_public_summary_alias(
     if accepted:
         assert stages[-1]["data"]["tldr"] == alias
         assert stages[-1]["data"]["flashcards"] == SUMMARY["flashcards"]
+
+
+@pytest.mark.parametrize(
+    ("names", "accepted"),
+    [
+        (["tl dr"], True),
+        (["TL;DR"], True),
+        (["tl_dr"], True),
+        (["tl-dr"], True),
+        (["tl dr", "tl;dr"], False),
+        (["tl dr", "tldr"], False),
+        (["tl dr", "additional"], False),
+        (["tl dr extra"], False),
+    ],
+)
+def test_public_summary_spelling(client, public, monkeypatch, names, accepted):
+    monkeypatch.delitem(SUMMARY, "tldr")
+    for name in names:
+        monkeypatch.setitem(SUMMARY, name, "First in line.")
+    response = client.post("/api/analyze", json=BODY)
+    assert len(public) == 1
+    if accepted:
+        assert response.status_code == 200
+        assert response.json()["tldr"] == "First in line."
+    else:
+        assert response.status_code == 502
+
+
+@pytest.mark.parametrize("name", ["tldr", "tl dr", "q"])
+def test_public_summary_duplicate_fields(client, public, monkeypatch, name):
+    async def send(client, request, **kwargs):
+        data = json.dumps(SUMMARY)
+        if name == "tl dr":
+            data = data.replace('"tldr":', '"tl dr":')
+        data = data.replace(f'"{name}":', f'"{name}":"first","{name}":')
+        return httpx.Response(
+            200,
+            json={"choices": [{"finish_reason": "stop", "message": {"content": data}}]},
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", send)
+    assert client.post("/api/analyze", json=BODY).status_code == 502
