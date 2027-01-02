@@ -4,6 +4,14 @@ Status: release candidate for opt-in analysis, 2026-12-15. Owner: AgentSpore mai
 
 PodMemory turns educational videos, audio, articles and books into summaries and flashcards. Save an analysis in your browser, review its cards with spaced repetition, or export it to Anki. No account is required. AI analysis and server transcription use external providers; browser storage does not make those operations private or offline.
 
+## Try a sample and export questions
+
+The English and Russian interfaces offer **Try a sample** / **Пример карточек** next to the text input. Read the short note, test yourself, then switch to your own notes. The three sample cards are prewritten. Practising them needs no model request and does not add cards to your library. Switching from an uploaded file to notes requires confirmation.
+
+For results or a saved analysis, choose **Moodle GIFT**, review the selected cards and download the UTF-8 text file. In Moodle, open **Question bank**, select **Import**, then **GIFT format**. The download contains the selected questions and answers. Treat it as private. This export runs in the browser.
+
+Ordinary question-answer pairs become manually graded essays. Model answers appear in general feedback subject to Moodle review settings. Only an existing list of distinct options with a zero-based correctIndex becomes an automatically graded single-choice question. An optional explanation supplies the feedback. Check the preview for skipped empty or malformed cards. The analysis API normally returns question-answer pairs.
+
 ## What happens to your input
 
 | Input or action | Processing | Result | Does not do |

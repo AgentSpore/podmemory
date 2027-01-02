@@ -142,3 +142,31 @@ def test_rate_limit_recovers_after_interval():
     now[0] += 1.01
     with limit.reserve():
         assert limit.available()
+
+
+@pytest.mark.parametrize(
+    ("alias", "keep_original", "accepted"),
+    [
+        ("120 книг", False, True),
+        ("", False, False),
+        (42, False, False),
+        ("other", True, False),
+    ],
+)
+def test_public_summary_alias(
+    client, public, monkeypatch, alias, keep_original, accepted
+):
+    if not keep_original:
+        monkeypatch.delitem(SUMMARY, "tldr")
+    monkeypatch.setitem(SUMMARY, "tl;dr", alias)
+    response = client.post("/api/analyze-stream", json=BODY)
+    stages = [
+        json.loads(line[5:])
+        for line in response.text.splitlines()
+        if line.startswith("data:")
+    ]
+    assert len(public) == 1
+    assert stages[-1]["stage"] == ("done" if accepted else "error")
+    if accepted:
+        assert stages[-1]["data"]["tldr"] == alias
+        assert stages[-1]["data"]["flashcards"] == SUMMARY["flashcards"]
