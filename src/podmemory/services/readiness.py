@@ -102,8 +102,18 @@ class Readiness:
             probes.append(self._probe("vireonix", _VIREONIX_PROBE, None))
         return all(await asyncio.gather(*probes))
 
+    async def _catalog_status(self, client: httpx.AsyncClient) -> int:
+        """Reserve half the outer deadline for a single timeout retry."""
+        try:
+            async with asyncio.timeout(self.PROBE_TIMEOUT / 2):
+                response = await client.get(apiaifree.MODELS_URL)
+        except (TimeoutError, httpx.TimeoutException):
+            logger.warning("readiness provider=apiaifree error=catalog_timeout_retry")
+            response = await client.get(apiaifree.MODELS_URL)
+        return response.status_code
+
     async def _probe(self, provider: str, url: str, key: str | None) -> bool:
-        """One free read-only request. A key of None means the provider takes none."""
+        """Read-only probes share one deadline per provider. A key of None means the provider takes none."""
         if key == "":
             logger.warning("readiness provider={} error=missing_key", provider)
             return False
@@ -113,7 +123,10 @@ class Readiness:
                 async with httpx.AsyncClient(
                     timeout=self.PROBE_TIMEOUT, trust_env=False, follow_redirects=False
                 ) as client:
-                    status = (await client.get(url, headers=headers)).status_code
+                    if provider == "apiaifree" and key is None:
+                        status = await self._catalog_status(client)
+                    else:
+                        status = (await client.get(url, headers=headers)).status_code
         except (httpx.HTTPError, TimeoutError, ValueError) as exc:
             logger.warning(
                 "readiness provider={} error={}", provider, type(exc).__name__
