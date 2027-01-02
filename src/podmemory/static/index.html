@@ -311,6 +311,34 @@ header {
 
 /* ─── Results ─── */
 .results { display: none; margin-top: 32px; }
+.paste-row { display: flow-root; }
+.sample-link { float:right; cursor:pointer; padding: 11px 0 11px 8px; min-height:44px;
+  font:600 .8rem var(--font-body); text-decoration:underline; text-underline-offset:3px;
+  border:0; color:var(--accent); background:none; }
+html:not(.gift-ready) #giftStart, html[lang=zh] .sample-link { display:none; }
+#pastePanel summary { font-size:.875rem; width:fit-content; min-height:44px; }
+.practice { margin:auto; background:var(--surface); color:var(--text); border:2px solid var(--border);
+  width:min(520px,94vw); max-height:88dvh; padding:clamp(16px,4vw,28px); box-shadow:var(--shadow);
+  line-height:1.55; overflow-wrap:anywhere; overscroll-behavior:contain; }
+.practice::backdrop { background:rgba(13,13,16,.55); }
+.practice h3 { margin-bottom:16px; }
+.practice .gift-footer { display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+  position:sticky; bottom:0; background:var(--surface); padding:4px 0; }
+.practice .gift-footer p { margin:0; font-size:.875rem; }
+.practice .bar { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.practice h2 { font:700 1.4rem/1.2 var(--font-display); }
+.practice p, .practice details, .practice fieldset { margin:14px 0; white-space:pre-wrap; }
+.practice summary { cursor:pointer; text-decoration:underline; padding-block:8px; }
+.practice .answer { padding:12px; background:var(--highlight); border-left:3px solid var(--border); }
+.practice .result-actions { margin-top:18px; }
+.practice .action-btn { min-height:44px; }
+.practice .close { flex:none; min-width:44px; font-size:1.3rem; padding:4px; }
+.practice fieldset { padding:0 10px 6px; min-width:0; max-height:30dvh; overflow:auto; border:1px solid var(--border-light); }
+.practice label { display:block; padding:10px 0; cursor:pointer; white-space:pre-wrap; }
+.practice label+label { border-top:1px solid var(--border-light); }
+.practice small { display:block; color:var(--text2); }
+.practice input { margin-right:8px; width:18px; height:18px; vertical-align:middle; }
+.practice button:disabled { opacity:.55; cursor:not-allowed; }
 #pastePanel summary { padding: 12px 0; cursor:pointer; color:var(--text2); }
 #pasteInput { width:100%; padding:12px; font:inherit; border:1px solid var(--border); border-radius:12px; background:transparent; color:inherit; }
 .study-note { margin:12px 0; color:var(--text2); font-size:.94rem; line-height:1.5; overflow-wrap:anywhere; }
@@ -1088,11 +1116,14 @@ nav { position: absolute; top: 21px; bottom: auto; gap: 3px; border: 0; box-shad
     <input type="text" class="url-input" id="urlInput" data-i18n-placeholder="urlPlaceholder" placeholder="YouTube, VK, Habr, Wikipedia…" autocomplete="off" spellcheck="false">
 
     </div>
+    <div class="paste-row">
+    <button class="sample-link" id="sampleStart" type="button" data-i18n="sampleStart" hidden></button>
     <details id="pastePanel">
       <summary data-i18n="pasteText">Paste text</summary>
       <label class="field-label" for="pasteInput" data-i18n="pasteText">Paste text</label>
       <textarea id="pasteInput" rows="4" autocomplete="off"></textarea>
     </details>
+    </div>
     <div class="or-divider" data-i18n="orFile">or</div>
 
     <input type="file" id="fileInput" accept="audio/*,video/*,.pdf,.epub,.mp3,.mp4,.m4a,.webm,.ogg,.wav,.mov">
@@ -1253,6 +1284,8 @@ nav { position: absolute; top: 21px; bottom: auto; gap: 3px; border: 0; box-shad
   <div id="toast" role="status"></div>
 </div>
 
+<script defer src="/static/gift.js"></script>
+<script defer src="/static/practice.js"></script>
 <script defer src="/static/usage.js"></script>
 <script>
 // ─── i18n ───
@@ -1359,6 +1392,7 @@ const I18N = {
     sessionComplete: 'Session complete. Here are your stats:',
     noCards: 'No cards due',
     pasteText: 'Paste text',
+    sampleStart: 'Try a sample',
     oneSource: 'Use one source. Clear the link or the pasted text.',
     storageError: 'Could not save in this browser. Check available space and retry.',
     replaceLibrary: 'Replace the library or review progress included in this backup? This cannot be undone.',
@@ -1453,6 +1487,7 @@ const I18N = {
     sessionComplete: '\u0421\u0435\u0441\u0441\u0438\u044f \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u0430. \u0412\u0430\u0448\u0438 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u044b:',
     noCards: '\u041d\u0435\u0442 \u043a\u0430\u0440\u0442\u043e\u0447\u0435\u043a',
     pasteText: 'Вставить текст',
+    sampleStart: 'Пример карточек',
     oneSource: 'Оставьте один источник. Уберите ссылку или текст.',
     storageError: 'Не удалось сохранить в браузере. Проверьте свободное место и повторите.',
     replaceLibrary: 'Заменить библиотеку или расписание данными из копии? Отменить замену нельзя.',
@@ -1547,6 +1582,7 @@ const I18N = {
     sessionComplete: '\u7ec3\u4e60\u5b8c\u6210\u3002\u4ee5\u4e0b\u662f\u4f60\u7684\u7ed3\u679c\uff1a',
     noCards: '\u6ca1\u6709\u5f85\u590d\u4e60\u7684\u5361\u7247',
     pasteText: '粘贴文本',
+    sampleStart: '试用示例',
     oneSource: '请只保留链接或文本。',
     storageError: '保存失败，请检查浏览器空间后重试。',
     replaceLibrary: '是否用备份覆盖资料库或复习记录？无法撤销。',
@@ -2436,6 +2472,7 @@ function renderResults(d, generated = false) {
 
   h += `<div class="result-card"><div class="result-actions">
     <button class="action-btn" onclick="downloadMd()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3v10m-3-3l3 3 3-3M4 14v2h12v-2"/></svg>.md</button>
+    ${d.flashcards?.length ? '<button type="button" class="action-btn" id="giftStart">Moodle GIFT</button>' : ''}
     <button class="action-btn" onclick="exportAnki()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h12v12H4z"/><path d="M8 8h4M8 11h4"/></svg>Anki</button>
     </div></div>`;
 

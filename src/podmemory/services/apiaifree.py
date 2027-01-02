@@ -1,6 +1,7 @@
 """One anonymous short summary for public material, without forwarding credentials."""
 
 import asyncio
+import json
 
 import httpx
 
@@ -12,6 +13,15 @@ _ENDPOINT = "https://api.apiaifree.com/v1/chat/completions"
 budget = vireonix.Budget(min_interval=1)
 
 
+def _public_summary(content: str) -> str:
+    """Accept the observed spelling only when the canonical key is absent."""
+    data = json.loads(content)
+    if isinstance(data, dict) and "tl;dr" in data and "tldr" not in data:
+        data["tldr"] = data.pop("tl;dr")
+        content = json.dumps(data, ensure_ascii=False)
+    return validate_summary(content)
+
+
 async def analyze(text: str) -> str:
     if not text.strip():
         raise vireonix.Rejected
@@ -20,7 +30,12 @@ async def analyze(text: str) -> str:
     payload = {
         "model": "free-ai",
         "messages": [
-            {"role": "system", "content": vireonix.SUMMARY_PROMPT},
+            {
+                "role": "system",
+                "content": vireonix.SUMMARY_PROMPT
+                + " Use the literal key tldr. Do not introduce new terms, acronyms, "
+                "translations or expansions absent from the source. Prefer direct wording.",
+            },
             {"role": "user", "content": text},
         ],
         "stream": False,
@@ -47,7 +62,7 @@ async def analyze(text: str) -> str:
         choice = response.json()["choices"][0]
         if choice["finish_reason"] != "stop" or choice["message"].get("refusal"):
             raise vireonix.BadAnswer
-        return validate_summary(choice["message"]["content"])
+        return _public_summary(choice["message"]["content"])
     except (TimeoutError, httpx.HTTPError):
         raise vireonix.Unavailable from None
     except (ValueError, LookupError, TypeError, RecursionError, AttributeError):
