@@ -613,3 +613,53 @@ async def test_refusal_stops_model_chain(monkeypatch, attempt, status):
             ["a", "b", "c"], [], from_user_paste("test"), "video"
         )
     assert calls == ["a", "b"][:attempt]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("responses", "expected"),
+    [
+        (["timeout", 200], True),
+        (["timeout", "timeout"], False),
+        (["timeout", 503], False),
+        ([429], False),
+        ([503], False),
+        ([200], True),
+    ],
+)
+async def test_public_probe_timeout(monitor, monkeypatch, responses, expected):
+    monkeypatch.setattr(settings, "apiaifree_only", True)
+    monkeypatch.setattr(settings, "groq_api_key", "")
+    calls = []
+
+    async def send(client, request, **kwargs):
+        assert request.method == "GET"
+        assert str(request.url) == "https://api.apiaifree.com/v1/models"
+        assert not request.content and "authorization" not in request.headers
+        result = responses[len(calls)]
+        calls.append(result)
+        if result == "timeout":
+            raise httpx.ReadTimeout("catalog timeout")
+        return httpx.Response(result, request=request)
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", send)
+    results = await asyncio.gather(*(monitor.ready() for _ in range(10)))
+    assert results == [expected] * 10
+    assert calls == responses
+
+
+@pytest.mark.asyncio
+async def test_public_probe_shares_one_deadline(monitor, monkeypatch):
+    monkeypatch.setattr(settings, "apiaifree_only", True)
+    monkeypatch.setattr(settings, "groq_api_key", "")
+    monkeypatch.setattr(monitor, "PROBE_TIMEOUT", 0.3)
+    calls = []
+
+    async def hang(client, request, **kwargs):
+        calls.append(request.method)
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", hang)
+    async with asyncio.timeout(0.45):
+        assert not await monitor.ready()
+    assert calls == ["GET", "GET"]
